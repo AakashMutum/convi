@@ -1,0 +1,233 @@
+﻿using System.Windows;
+using System.Windows.Threading;
+using Convi.App.Services;
+using Convi.App.Views;
+using Convi.Core;
+using Convi.Engines;
+using WinForms = System.Windows.Forms;
+
+namespace Convi.App;
+
+public partial class App : Application
+{
+    private SingleInstance? instance;
+    private DragWatcher? dragWatcher;
+    private Hotkey? hotkey;
+    private WinForms.NotifyIcon? tray;
+    private WheelWindow? wheel;
+    private ToastWindow? toast;
+    private MainWindow? main;
+    private readonly List<string> pendingWheelFiles = [];
+    private DispatcherTimer? wheelGather;
+    private bool? jxlWritable;
+
+    public Settings Settings { get; private set; } = new();
+    public JobManager Jobs { get; private set; } = null!;
+    public bool IsExiting { get; private set; }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var args = e.Args;
+
+        // Command line: convi convert --to webp a.png b.png
+        if (args.Length > 0 && args[0].Equals("convert", StringComparison.OrdinalIgnoreCase))
+        {
+            var code = Cli.Run(args.Skip(1).ToArray());
+            Shutdown(code);
+            return;
+        }
+
+        var request = ParseArgs(args);
+        var rendering = args.Contains("--render-docs");
+        instance = new SingleInstance();
+        if (!instance.IsFirst && !rendering)
+        {
+            // Another convi is running: hand it the request and leave.
+            if (!SingleInstance.Send(request)) MessageBox.Show("convi is already running but did not answer.", "convi");
+            Shutdown();
+            return;
+        }
+
+        Settings = rendering ? new Settings() : Settings.Load();
+        ThemeService.Apply(Settings.Theme);
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) =>
+        {
+            if (Settings.Theme == ThemeChoice.System) Dispatcher.BeginInvoke(() => ThemeService.Apply(ThemeChoice.System));
+        };
+
+        Jobs = new JobManager(Dispatcher, () => Settings);
+        Jobs.BatchStarted += b => { if (Settings.ShowToast) Toast.Follow(b); };
+        Jobs.NeedsFfmpeg += _ => Dispatcher.BeginInvoke(() => ShowMain());
+
+        if (rendering)
+        {
+            var folder = args.SkipWhile(a => a != "--render-docs").Skip(1).FirstOrDefault() ?? "docs/screenshots";
+            DocsRenderer.Run(this, folder);
+            return;
+        }
+
+        CreateTray();
+        wheel = new WheelWindow(IsAvailable);
+        wheel.TargetChosen += (t, files) => Run(t, files);
+        wheel.MoreChosen += files => ShowMain(files);
+        wheel.Prewarm();
+        Jobs.Prewarm();
+
+        dragWatcher = new DragWatcher();
+        dragWatcher.ShiftTapped += first =>
+        {
+            if (!Settings.WheelEnabled) return;
+            if (first || !wheel.IsOpen) wheel.OpenForDrag();
+            else wheel.CycleMode();
+        };
+        // Leave a moment for the drop to land before closing the wheel.
+        dragWatcher.DragEnded += () => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { if (wheel.IsOpen) wheel.HideWheel(); });
+        ApplySettings();
+
+        instance.Received += req => Dispatcher.BeginInvoke(() => Handle(req));
+        instance.Listen();
+
+        Handle(request);
+    }
+
+    // ---------- requests ----------
+
+    private static InstanceRequest ParseArgs(string[] args)
+    {
+        if (args.Length == 0) return new InstanceRequest("open", []);
+        var cmd = args[0] switch
+        {
+            "--wheel" => "wheel",
+            "--tray" => "tray",
+            _ => "open",
+        };
+        var files = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).Select(Path.GetFullPath).ToArray();
+        return new InstanceRequest(cmd, files);
+    }
+
+    private void Handle(InstanceRequest req)
+    {
+        switch (req.Command)
+        {
+            case "tray":
+                break;
+            case "wheel":
+                // The right-click menu starts one process per selected file;
+                // gather them for a moment and open a single wheel.
+                pendingWheelFiles.AddRange(req.Files);
+                wheelGather ??= new DispatcherTimer(TimeSpan.FromMilliseconds(220), DispatcherPriority.Normal, (_, _) =>
+                {
+                    wheelGather!.Stop();
+                    var files = pendingWheelFiles.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    pendingWheelFiles.Clear();
+                    if (files.Count > 0) wheel!.OpenForFiles(files);
+                }, Dispatcher);
+                wheelGather.Stop();
+                wheelGather.Start();
+                break;
+            default:
+                ShowMain(req.Files.Length > 0 ? req.Files : null);
+                break;
+        }
+    }
+
+    public void Run(Target target, IReadOnlyList<string> files)
+    {
+        var batch = Jobs.Run(target, files);
+        if (batch is null) ShowMain(files);
+    }
+
+    public bool IsAvailable(Target t)
+    {
+        if (t.Id == "img.jxl") return jxlWritable ??= ImageEngine.CanWrite(".jxl");
+        return true;
+    }
+
+    // ---------- windows ----------
+
+    public ToastWindow Toast => toast ??= new ToastWindow(Jobs);
+
+    public MainWindow MainWin => main ??= new MainWindow(this);
+
+    public void ShowMain(IEnumerable<string>? files = null)
+    {
+        if (files is not null) MainWin.SetFiles(files);
+        if (!MainWin.IsVisible) MainWin.Show();
+        if (MainWin.WindowState == WindowState.Minimized) MainWin.WindowState = WindowState.Normal;
+        MainWin.Activate();
+    }
+
+    public void ShowSettings(Window? owner = null)
+    {
+        var dlg = new SettingsWindow(Settings);
+        if (owner is { IsVisible: true }) dlg.Owner = owner;
+        else dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (dlg.ShowDialog() == true)
+        {
+            Settings.Save();
+            ThemeService.Apply(Settings.Theme);
+            ApplySettings();
+            Jobs.ApplySettings();
+        }
+    }
+
+    private void ApplySettings()
+    {
+        if (Settings.WheelEnabled) dragWatcher?.Start();
+        else dragWatcher?.Stop();
+
+        hotkey ??= new Hotkey();
+        hotkey.Pressed -= OnHotkey;
+        if (Settings.HotkeyEnabled)
+        {
+            hotkey.Pressed += OnHotkey;
+            hotkey.Register();
+        }
+        else hotkey.Unregister();
+    }
+
+    private void OnHotkey()
+    {
+        var files = ExplorerSelection.Get();
+        if (files.Count > 0) wheel?.OpenForFiles(files);
+        else ShowMain();
+    }
+
+    // ---------- tray ----------
+
+    private void CreateTray()
+    {
+        using var iconStream = GetResourceStream(new Uri("pack://application:,,,/Assets/convi.ico"))!.Stream;
+        tray = new WinForms.NotifyIcon
+        {
+            Icon = new System.Drawing.Icon(iconStream, WinForms.SystemInformation.SmallIconSize),
+            Text = "convi: drag files and tap Shift",
+            Visible = true,
+        };
+        var menu = new WinForms.ContextMenuStrip();
+        menu.Items.Add("Open convi", null, (_, _) => ShowMain());
+        menu.Items.Add("Settings", null, (_, _) => ShowSettings(main));
+        menu.Items.Add(new WinForms.ToolStripSeparator());
+        menu.Items.Add("Quit convi", null, (_, _) => Quit());
+        tray.ContextMenuStrip = menu;
+        tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) ShowMain(); };
+    }
+
+    public void Quit()
+    {
+        IsExiting = true;
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        IsExiting = true;
+        if (tray is not null) { tray.Visible = false; tray.Dispose(); }
+        dragWatcher?.Dispose();
+        hotkey?.Dispose();
+        Jobs?.Dispose();
+        instance?.Dispose();
+        base.OnExit(e);
+    }
+}

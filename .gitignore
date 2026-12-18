@@ -1,0 +1,15 @@
+# build output
+bin/
+obj/
+artifacts/
+publish/
+*.user
+.vs/
+
+# local toolchain and caches (kept inside the repo folder, never committed)
+.dotnet/
+.nuget/
+.tmp/
+.tools/
+engines/
+TestResults/
