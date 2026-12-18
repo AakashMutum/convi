@@ -20,7 +20,7 @@ if (-not $vs) { throw 'MSVC x64 tools not found' }
 $obj = Join-Path $env:RUNNER_TEMP 'convimenu-obj'
 if (-not $env:RUNNER_TEMP) { $obj = Join-Path ([IO.Path]::GetTempPath()) 'convimenu-obj' }
 New-Item -ItemType Directory -Force $obj | Out-Null
-$cl = "cl /nologo /O2 /W3 /GS /guard:cf /MT /LD /Fo`"$obj\\`" `"$here\ConviMenu.c`" /link /DEF:`"$here\ConviMenu.def`" /OUT:`"$Out\ConviMenu.dll`" /guard:cf /DYNAMICBASE /NXCOMPAT ole32.lib shell32.lib shlwapi.lib advapi32.lib"
+$cl = "cl /nologo /O2 /W3 /GS /guard:cf /MT /LD /Fo`"$obj\\`" `"$here\ConviMenu.c`" /link /DEF:`"$here\ConviMenu.def`" /OUT:`"$Out\ConviMenu.dll`" /guard:cf /DYNAMICBASE /NXCOMPAT ole32.lib shell32.lib shlwapi.lib advapi32.lib user32.lib"
 cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && $cl"
 if ($LASTEXITCODE -ne 0) { throw 'ConviMenu.dll did not build' }
 Remove-Item "$Out\ConviMenu.lib", "$Out\ConviMenu.exp" -ErrorAction SilentlyContinue
