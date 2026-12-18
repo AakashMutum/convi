@@ -25,5 +25,5 @@ First release.
 * `convi convert` command line using the same workers.
 * Light and dark themes in Teal Green and Lemon Chiffon, following Windows by default.
 * Tray icon, optional start with Windows, single instance.
-* Portable ZIP and per-user installer built by the release workflow on every `vX.Y.Z` tag.
+* One-click download: `convi-setup.exe` (per-user, no admin, one options page) and `convi-portable.zip`, at fixed links under `releases/latest/download/`, built by the release workflow on every `vX.Y.Z` tag.
 * README with evidence tables, `docs/ARCHITECTURE.md`, `docs/BENCHMARKS.md` and screenshots in `docs/screenshots/`.

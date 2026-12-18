@@ -23,7 +23,7 @@ flowchart TB
         Wn[up to 6 workers]
         FF[ffmpeg.exe children]
     end
-    Ctx[Right-click: convi.exe --open files] -->|named pipe| Pipe
+    Ctx[Right-click: convi.exe --wheel file] -->|named pipe| Pipe
     Drag --> Wheel
     Hot --> Wheel
     Pipe --> Wheel
@@ -72,7 +72,7 @@ Choices that keep this fast and safe:
 * **Shift is polled only while the drag image is visible.** No low-level keyboard or mouse hook is installed.
 * **Click mode** is the same window, activated, for the hotkey and the right-click menu. Keys 1 to 8 pick a slice, and Shift or Tab switches between Convert, Tools and Actions.
 
-The hotkey reads the current Explorer selection through the `Shell.Application` COM object. The right-click entry starts `convi.exe --open` per file; a second instance forwards its files over the named pipe and exits, and the first instance waits 220 ms to gather a multi-file selection into one wheel.
+The hotkey reads the current Explorer selection through the `Shell.Application` COM object. The right-click entry starts `convi.exe --wheel` per file; a second instance forwards its files over the named pipe and exits, and the first instance waits 220 ms to gather a multi-file selection into one wheel.
 
 ## Running a job
 

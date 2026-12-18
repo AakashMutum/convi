@@ -8,10 +8,13 @@
 
 Version 0.1.0, last updated 2026-12-19. Windows 10 and 11, 64-bit.
 
-| Download | What it is |
-|---|---|
-| [`convi-<version>-setup.exe`](https://github.com/AakashMutum/convi/releases/latest) | Per-user installer, no admin rights. Optional start with Windows and right-click menu |
-| [`convi-<version>-win-x64.zip`](https://github.com/AakashMutum/convi/releases/latest) | Portable: unzip and run `convi.exe`. Includes .NET and FFmpeg, nothing else to install |
+### [Download convi for Windows](https://github.com/AakashMutum/convi/releases/latest/download/convi-setup.exe)
+
+1. Run `convi-setup.exe`. It installs for your account only: no admin password and no restart.
+2. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The installer is not code-signed yet.
+3. convi opens. From then on it waits in the tray: drag a file in Explorer and tap Shift.
+
+Everything is included (the .NET runtime and FFmpeg), so there is nothing else to install. Prefer no installer? Get the [portable ZIP](https://github.com/AakashMutum/convi/releases/latest/download/convi-portable.zip), unzip it anywhere and run `convi.exe`. Uninstall from Settings > Apps like any other app. Checksums are in `SHA256SUMS.txt` on the [releases page](https://github.com/AakashMutum/convi/releases/latest).
 
 ![convi main window with three photos selected and the activity list](docs/screenshots/main-light.png)
 
@@ -21,7 +24,7 @@ Version 0.1.0, last updated 2026-12-19. Windows 10 and 11, 64-bit.
 | 12 photos (12 MP JPEG) to WebP | **2.90 s** for all 12, 41.7 MB to 4.3 MB | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
 | Wheel open, pre-warmed, to first rendered frame | median **14.8 ms**, max 43.2 ms over 30 opens | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
 | Worker process start to ready | median 103 ms (one worker is started at launch, so a click never waits for it) | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
-| Automated tests | 59 tests pass: real conversions on generated files, never-overwrite and atomic-write checks, settings, the worker protocol, FFmpeg planning. 11 of them convert real video and audio, and do so only where FFmpeg is present, which CI makes sure of | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
+| Automated tests | 59 of 59 pass in [CI](https://github.com/AakashMutum/convi/actions/workflows/ci.yml): real conversions on generated files, including 11 video and audio conversions through FFmpeg (MP4, WebM, MKV, GIF, MP3, M4A, Opus, FLAC, mute, under 10 MB), never-overwrite and atomic-write checks, settings, the worker protocol | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
 
 Measured on an Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
 
@@ -167,13 +170,13 @@ docs/              architecture, benchmarks, screenshots
 
 ## Releases
 
-Tag `vX.Y.Z` on `main` and push the tag. The [release workflow](.github/workflows/release.yml) runs the tests, publishes a self-contained ReadyToRun build with the LGPL FFmpeg in `engines\`, smoke-tests one conversion with the published `convi.exe`, then attaches the portable ZIP, the installer and `SHA256SUMS.txt` to a GitHub release whose notes are the matching section of [`CHANGELOG.md`](CHANGELOG.md).
+Tag `vX.Y.Z` on `main` and push the tag. The [release workflow](.github/workflows/release.yml) runs the tests, publishes a self-contained ReadyToRun build with the LGPL FFmpeg in `engines\`, smoke-tests one conversion with the published `convi.exe`, then attaches `convi-setup.exe`, `convi-portable.zip` and `SHA256SUMS.txt` to a GitHub release whose notes are the matching section of [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Verified and not covered
 
 **Verified on the author's PC (Windows 11 build 26300).** The 48 tests that need no FFmpeg; every image, PDF, Markdown and zip conversion in the benchmark through the real worker pool; the command line for WebP, ICO and images-to-PDF; Markdown to PDF through Edge; the screenshots, which the app renders from its own windows after real conversions.
 
-**Verified in CI.** Build and tests on GitHub's `windows-latest` runner, including the video and audio tests with the LGPL FFmpeg build and no GPU.
+**Verified in CI.** Build and all 59 tests on GitHub's `windows-latest` runner, including the video and audio conversions with the LGPL FFmpeg build and no GPU.
 
 **Not covered yet.**
 
