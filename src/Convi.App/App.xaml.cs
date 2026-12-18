@@ -39,7 +39,7 @@ public partial class App : Application
         }
 
         var request = ParseArgs(args);
-        var rendering = args.Contains("--render-docs");
+        var rendering = args.Contains("--render-docs") || args.Contains("--bench");
         instance = new SingleInstance();
         if (!instance.IsFirst && !rendering)
         {
@@ -59,6 +59,12 @@ public partial class App : Application
         Jobs = new JobManager(Dispatcher, () => Settings);
         Jobs.BatchStarted += b => { if (Settings.ShowToast) Toast.Follow(b); };
         Jobs.NeedsFfmpeg += _ => Dispatcher.BeginInvoke(() => ShowMain());
+
+        if (args.Contains("--bench"))
+        {
+            Bench.Run(this, Path.GetFullPath(args.SkipWhile(a => a != "--bench").Skip(1).FirstOrDefault() ?? "bench.md"));
+            return;
+        }
 
         if (rendering)
         {

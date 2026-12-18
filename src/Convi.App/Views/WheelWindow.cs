@@ -102,7 +102,13 @@ public sealed class WheelWindow : Window
         Left = -10000;
         Top = -10000;
         Show();
+        // Lay out a real wheel once so the first open does not pay for JIT and layout.
+        files = ["warm-up.jpg"];
         Build();
+        SetHovered(0);
+        UpdateLayout();
+        files = [];
+        hovered = -1;
         Hide();
     }
 
