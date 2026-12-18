@@ -27,7 +27,7 @@ public static class BitmapWriter
     {
         using var rgba = ToRgba(image);
         int w = rgba.Width, h = rgba.Height;
-        var pixels = rgba.WriteToMemory();
+        var pixels = rgba.WriteToMemory<byte>();
         var rowBytes = w * 4;
         var dataSize = rowBytes * h;
 

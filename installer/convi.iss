@@ -33,7 +33,7 @@ CloseApplications=yes
 
 [Tasks]
 Name: "startup"; Description: "Start convi with Windows (waits in the tray)"
-Name: "contextmenu"; Description: "Add ""Convert with convi"" to the right-click menu"
+Name: "contextmenu"; Description: "Add ""Convert with convi"" to the right-click menu (Windows asks for permission once)"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
@@ -45,16 +45,16 @@ Name: "{userdesktop}\convi"; Filename: "{app}\convi.exe"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "convi"; ValueData: """{app}\convi.exe"" --tray"; Tasks: startup; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Classes\*\shell\convi"; ValueType: string; ValueName: "MUIVerb"; ValueData: "Convert with convi"; Tasks: contextmenu; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\*\shell\convi"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\convi.exe"",0"; Tasks: contextmenu
-Root: HKCU; Subkey: "Software\Classes\*\shell\convi"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: contextmenu
-Root: HKCU; Subkey: "Software\Classes\*\shell\convi\command"; ValueType: string; ValueName: ""; ValueData: """{app}\convi.exe"" --wheel ""%1"""; Tasks: contextmenu
 ; Settings can switch these on later from inside convi, so always clean them up on uninstall.
 Root: HKCU; Subkey: "Software\Classes\*\shell\convi"; Flags: uninsdeletekey dontcreatekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "convi"; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
+; Registers the right-click entry (installer\explorer-menu). On Windows 10, or if the
+; permission prompt is declined, convi adds the classic entry instead.
+Filename: "{app}\convi.exe"; Parameters: "--explorer-menu on"; Flags: runhidden waituntilterminated; Tasks: contextmenu; StatusMsg: "Adding Convert with convi to the right-click menu..."
 Filename: "{app}\convi.exe"; Description: "Open convi"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/c taskkill /im convi.exe /f & taskkill /im convi-worker.exe /f"; Flags: runhidden; RunOnceId: "StopConvi"
+Filename: "{app}\convi.exe"; Parameters: "--explorer-menu remove"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveMenu"

@@ -41,7 +41,7 @@
 
             <!-- Left: drop zone, or the chosen files and what can be done with them -->
             <Grid>
-                <Border x:Name="DropZone" CornerRadius="14" Background="{DynamicResource Surface}" Cursor="Hand"
+                <Border x:Name="DropZone" CornerRadius="14" Background="{DynamicResource CardBg}" Cursor="Hand"
                         MouseLeftButtonUp="Browse_Click" AutomationProperties.Name="Drop files here or click to browse">
                     <Grid>
                         <Rectangle x:Name="DropBorder" RadiusX="14" RadiusY="14" StrokeThickness="2" StrokeDashArray="6 4"
@@ -105,15 +105,18 @@
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem">
+                                    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="ListBoxItem">
-                                                <Border x:Name="row" CornerRadius="8" Padding="10,8" Margin="0,0,0,2" Background="Transparent">
-                                                    <ContentPresenter/>
-                                                </Border>
+                                                <Grid Margin="0,0,0,2" Background="Transparent">
+                                                    <Border x:Name="hl" CornerRadius="8" Background="{DynamicResource Hover}" Opacity="0"/>
+                                                    <ContentPresenter Margin="10,8"/>
+                                                </Grid>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="row" Property="Background" Value="{DynamicResource Hover}"/>
+                                                        <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}"/></Trigger.EnterActions>
+                                                        <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}"/></Trigger.ExitActions>
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>

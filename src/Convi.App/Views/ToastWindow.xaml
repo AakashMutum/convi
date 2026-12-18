@@ -4,10 +4,14 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
         Width="384" SizeToContent="Height" Title="convi" UseLayoutRounding="True">
-    <Border Margin="12" TextElement.Foreground="{DynamicResource Text}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="12" Padding="14,12">
+    <Grid Margin="12">
+    <Border Background="{DynamicResource GlassPanel}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="14">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.25"/>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25"/>
         </Border.Effect>
+    </Border>
+    <Border CornerRadius="14" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="1,1,1,0" Margin="1"/>
+    <Border TextElement.Foreground="{DynamicResource Text}" Padding="14,12">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -42,4 +46,5 @@
             </StackPanel>
         </Grid>
     </Border>
+    </Grid>
 </Window>

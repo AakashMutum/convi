@@ -6,6 +6,29 @@ All notable changes to convi are listed here. Versions follow [Semantic Versioni
 
 Nothing yet.
 
+## 0.2.0 (2026-12-19)
+
+### Added
+
+* "Convert with convi" at the top of the Windows 11 right-click menu, through a small menu DLL and a package that Windows asks permission for once. Switching it off later needs no permission. Windows 10 keeps the classic entry.
+* Colour schemes: Teal and chiffon (default), Ocean, Plum, Ember, Forest, Rose and Graphite, plus Windows accent and Wallpaper, which follow your desktop and update when it changes. Every scheme meets WCAG AA contrast in light and dark, checked by tests.
+* Glass: on Windows 11 the window uses the Mica backdrop, with cards kept nearly solid so text stays readable.
+* Wheel size (110 to 220, default 150) and animation speed (instant to relaxed), with Try the wheel and Back to default.
+* Hold Shift, then drag: a second way to open the wheel. Every way in (drag then tap Shift, hold Shift then drag, Ctrl+Alt+Space, right-click) can be switched on or off on its own.
+* Banner, colour scheme gallery and an animated wheel in the README, all drawn by `convi --render-docs`.
+* Code of conduct, contributing guide, security policy, citation file, issue and pull request templates.
+
+### Changed
+
+* Settings apply the moment they change; there is no Save button. Each colour tile shows its light and dark side.
+* The wheel opens smaller by default (150 instead of 160, the size Filee uses) and animates open; hovered slices move out and fade in.
+* Buttons, chips, toggles and list rows ease in and out on hover.
+* A right-click on many files starts convi once with all of them instead of once per file.
+
+### Fixed
+
+* File names in the activity list were dark on dark after switching to a dark theme.
+
 ## 0.1.0 (2026-12-19)
 
 First release.

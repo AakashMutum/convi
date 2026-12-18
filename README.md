@@ -1,43 +1,66 @@
 <p align="center">
-  <img src="docs/logo.png" alt="convi logo" width="96">
+  <img src="docs/screenshots/banner.png" alt="convi: drag a file, tap Shift, drop it on a format" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/AakashMutum/convi/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/AakashMutum/convi/ci.yml?branch=main&label=CI" alt="CI status"></a>
+  <a href="https://github.com/AakashMutum/convi/releases/latest"><img src="https://img.shields.io/github/v/release/AakashMutum/convi?label=release&color=3D8D7A" alt="Latest release"></a>
+  <a href="https://github.com/AakashMutum/convi/releases"><img src="https://img.shields.io/github/downloads/AakashMutum/convi/total?color=3D8D7A" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/AakashMutum/convi/releases/latest/download/convi-setup.exe"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp; <a href="#four-ways-in">How it works</a>
+  &nbsp;·&nbsp; <a href="#make-it-yours">Themes</a>
+  &nbsp;·&nbsp; <a href="docs/ARCHITECTURE.md">Architecture</a>
+  &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 # convi: convert files right where they are
 
 **Drag files in Explorer, tap Shift, drop on a format. convi converts images, PDFs, Office files, video and audio on your own PC, in a separate worker process, without uploads and without touching the original.**
 
-Version 0.1.0, last updated 2026-12-19. Windows 10 and 11, 64-bit.
+<p align="center">
+  <img src="docs/screenshots/wheel.gif" alt="The wheel opens, the pointer moves over PNG and WebP, Shift switches to Tools and then Actions" width="360">
+</p>
+
+Version 0.2.0, last updated 2026-12-19. Windows 10 and 11, 64-bit.
 
 ### [Download convi for Windows](https://github.com/AakashMutum/convi/releases/latest/download/convi-setup.exe)
 
-1. Run `convi-setup.exe`. It installs for your account only: no admin password and no restart.
+1. Run `convi-setup.exe`. It installs for your account only, with no restart.
 2. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The installer is not code-signed yet.
-3. convi opens. From then on it waits in the tray: drag a file in Explorer and tap Shift.
+3. Leave **Add "Convert with convi" to the right-click menu** ticked and say Yes when Windows asks once for permission. The entry then sits at the top of the right-click menu, next to Open and Copy.
+4. convi opens. From then on it waits in the tray: drag a file in Explorer and tap Shift.
 
 Everything is included (the .NET runtime and FFmpeg), so there is nothing else to install. Prefer no installer? Get the [portable ZIP](https://github.com/AakashMutum/convi/releases/latest/download/convi-portable.zip), unzip it anywhere and run `convi.exe`. Uninstall from Settings > Apps like any other app. Checksums are in `SHA256SUMS.txt` on the [releases page](https://github.com/AakashMutum/convi/releases/latest).
-
-![convi main window with three photos selected and the activity list](docs/screenshots/main-light.png)
 
 | Strongest evidence | Result | Source |
 |---|---|---|
 | 12 photos (12 MP JPEG) to AVIF | **2.53 s** for all 12, 41.7 MB to 1.7 MB | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
 | 12 photos (12 MP JPEG) to WebP | **2.90 s** for all 12, 41.7 MB to 4.3 MB | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
-| Wheel open, pre-warmed, to first rendered frame | median **14.8 ms**, max 43.2 ms over 30 opens | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
-| Worker process start to ready | median 103 ms (one worker is started at launch, so a click never waits for it) | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
-| Automated tests | 59 of 59 pass in [CI](https://github.com/AakashMutum/convi/actions/workflows/ci.yml): real conversions on generated files, including 11 video and audio conversions through FFmpeg (MP4, WebM, MKV, GIF, MP3, M4A, Opus, FLAC, mute, under 10 MB), never-overwrite and atomic-write checks, settings, the worker protocol | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
+| Wheel open, pre-warmed, to first rendered frame | median **14.8 ms**, under one frame at 60 Hz | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
+| Every colour scheme, light and dark, and 216 generated accent colours | body text at least **7:1**, every other label at least **4.5:1** (WCAG AA) | [`ThemeTests.cs`](tests/Convi.Tests/ThemeTests.cs) |
+| Right-click entry | built, loaded the way Explorer loads it, checked for title, icon, on and off, files only and the exact command it runs, then registered and removed, in [CI](https://github.com/AakashMutum/convi/actions/workflows/ci.yml) | [`Test-ConviMenu.ps1`](native/ConviMenu/Test-ConviMenu.ps1) |
+| Automated tests | **84 of 84** pass, with real conversions on generated files, including 11 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
 
-Measured on an Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
-
-> More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how it works, with diagrams), [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md), [Verified and not covered](#verified-and-not-covered), [`CHANGELOG.md`](CHANGELOG.md).
+Conversion and wheel timings: Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
 
 ## Four ways in
 
+Switch each one on or off in Settings, and mix them however you like.
+
 | Way | How | Best for |
 |---|---|---|
-| **Drag and tap Shift** | Start dragging files anywhere in Explorer, tap Shift, drop on a slice of the wheel at the cursor. Tap Shift again for Tools, then Actions | Converting without opening anything |
+| **Drag, then tap Shift** | Start dragging files anywhere in Explorer, tap Shift, drop on a slice of the wheel at the cursor. Tap Shift again for Tools, then Actions | Converting without opening anything |
+| **Hold Shift, then drag** | Hold Shift while you pick files up; the wheel opens as soon as the drag starts. Off by default, because Shift-drag is also how Windows moves files between drives | One fluid motion |
 | **Ctrl+Alt+Space** | Select files in Explorer and press the hotkey; the wheel opens at the cursor. Click a slice or press 1 to 8 | Keyboard users |
-| **Right-click menu** | "Convert with convi" on any file (on Windows 11 under "Show more options"). Several selected files open one wheel | People who live in the context menu |
-| **The window** | Drop files or folders on the window, pick a format from the chips, watch the activity list | Big batches and checking results |
+| **Right-click menu** | "Convert with convi" at the top of the menu on Windows 11, for one file or many | People who live in the context menu |
+
+Or open the window: drop files or folders on it, pick a format from the chips, and watch the activity list.
 
 <table>
   <tr>
@@ -53,6 +76,20 @@ Measured on an Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test 
 After each batch a small card shows the size before and after, with Open, Show in folder and Undo. Undo sends the new files to the Recycle Bin; the originals were never changed, so that is a full undo.
 
 ![Result card: Done, 3 files, 11 MB to 2.8 MB, 74% smaller, with Open folder, Show in folder and Undo](docs/screenshots/toast-dark.png)
+
+## Make it yours
+
+Seven colour schemes, plus two that follow your desktop: **Windows accent** takes the accent colour from Windows settings, and **Wallpaper** picks the most characteristic colour of your wallpaper. Both update by themselves when you change them in Windows. Light, Dark or System mode applies to all of them, and on Windows 11 the window can let your wallpaper softly tint it (Mica), while cards stay nearly solid so text keeps its contrast.
+
+![Four colour schemes: Ocean light, Plum dark, Ember light, Forest dark](docs/screenshots/themes.png)
+
+Everything in Settings applies the moment you change it, with no Save button. Each colour tile shows its light and its dark side, so you can compare before picking. The wheel has its own size (110 to 220, default 150) and animation speed (instant to relaxed), a **Try the wheel** button to feel the change straight away, and **Back to default**. Buttons, chips, toggles and rows ease in on hover instead of snapping.
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Settings: mode, colour schemes, glass, wheel size and animation, ways to open the wheel, output and speed" width="420">
+</p>
+
+Settings are stored in `%APPDATA%\convi\settings.json`. A broken or hand-edited file is brought back into range instead of stopping the app.
 
 ## What it converts
 
@@ -85,7 +122,7 @@ Only targets that fit every selected file appear, and converting a file to the f
 * **Atomic writes.** Engines write to a hidden temp file in the same folder; it is renamed into place only when complete, so a crash never leaves a half-written result.
 * **A bad file cannot take convi down.** Conversions run in `convi-worker.exe` processes inside a Windows Job Object with a memory cap. If a damaged file crashes a worker, that one job fails with a clear message, the worker restarts, and the wheel and window keep working. Quitting convi kills every worker and FFmpeg process with it.
 * **Offline.** No uploads, no account, no telemetry. The only network use is the optional FFmpeg download in builds that do not include it.
-* **No admin rights.** Install, right-click menu and start-up entries all live under your user account and are removed on uninstall.
+* **Per-user install.** The app and its start-up entry live under your user account. The top-level right-click entry is the one thing Windows asks permission for, once (see [SECURITY.md](SECURITY.md)). Uninstall removes everything.
 
 ## Command line
 
@@ -98,25 +135,6 @@ convi convert --list photo.heic
 
 `--to` takes a format (`webp`, `pdf`, `mp4`) or a target id from `--list`. Other options: `--out <folder>`, `--quality <40-100>`, `--no-gpu`. Exit code 0 means every file converted. The command line uses the same worker processes as the app.
 
-## Settings
-
-![Settings: theme, ways to convert, output folder, quality, metadata, GPU and parallel jobs](docs/screenshots/settings.png)
-
-Settings are stored in `%APPDATA%\convi\settings.json`. A broken file falls back to the defaults instead of stopping the app.
-
-## Colors
-
-| Token | Light | Dark | Used for |
-|---|---|---|---|
-| Accent | `#3D8D7A` Teal Green | `#5FB3A0` | Focus rings, progress, icons |
-| Accent text and primary buttons | `#2E6B5C` | `#5FB3A0` | Small teal text (5.87:1 on chiffon), the action that will happen |
-| Background | `#FFFACD` Lemon Chiffon | `#14201C` | Window and wheel base |
-| Text | `#17231F` | `#FFFACD` | Body text |
-
-Plain `#3D8D7A` on `#FFFACD` is 3.74:1, enough for icons and large text but not small text, so small teal text uses `#2E6B5C`. The theme follows Windows by default and can be fixed to Light or Dark.
-
-![convi in dark mode](docs/screenshots/main-dark.png)
-
 ## Architecture
 
 The app (`convi.exe`, WPF) owns the tray icon, the drag watcher, the wheel, the window and the job list. Conversions run in `convi-worker.exe` processes that talk to the app over stdin and stdout, one JSON message per line. Full diagrams and the reasoning behind each choice: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -126,7 +144,7 @@ flowchart LR
     Explorer[Explorer drag] -->|SysDragImage shown| Watch[Drag watcher]
     Watch -->|Shift tapped| Wheel[Wheel window]
     Hotkey[Ctrl+Alt+Space] --> Wheel
-    Menu[Right-click menu] -->|named pipe| Wheel
+    Menu[Right-click menu, ConviMenu.dll] -->|convi.exe --wheel, named pipe| Wheel
     Window[Main window] --> Jobs
     Wheel -->|drop on slice| Jobs[Job manager]
     Jobs --> Pool[Worker pool in a Job Object]
@@ -151,7 +169,7 @@ dotnet run --project src/Convi.App
 
 For video and audio in a source build, click **Get FFmpeg** in the window footer (downloads the LGPL build into `%LOCALAPPDATA%\convi\engines`), or put `ffmpeg.exe` on `PATH`. Release builds include it.
 
-Developer commands: `convi --render-docs docs/screenshots` renders the screenshots in this README from the app's own windows after running real conversions on generated photos; `convi --bench report.md` produces [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+Developer commands: `convi --render-docs docs/screenshots` draws the banner, every screenshot and the wheel animation in this README from the app's own windows, after running real conversions on generated photos; `convi --bench report.md` produces [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Project structure
 
@@ -163,34 +181,23 @@ src/
   Convi.App/       convi.exe: tray, drag watcher, wheel, window, toast, settings, command line
 tests/
   Convi.Tests/     xUnit tests with real conversions on generated files
-installer/         Inno Setup script for the per-user installer
+native/ConviMenu/  ConviMenu.dll: the Windows 11 right-click entry (C, IExplorerCommand)
+installer/         Inno Setup script, and the package that registers the right-click entry
 docs/              architecture, benchmarks, screenshots
 .github/workflows/ CI on every push, release on every vX.Y.Z tag
 ```
 
 ## Releases
 
-Tag `vX.Y.Z` on `main` and push the tag. The [release workflow](.github/workflows/release.yml) runs the tests, publishes a self-contained ReadyToRun build with the LGPL FFmpeg in `engines\`, smoke-tests one conversion with the published `convi.exe`, then attaches `convi-setup.exe`, `convi-portable.zip` and `SHA256SUMS.txt` to a GitHub release whose notes are the matching section of [`CHANGELOG.md`](CHANGELOG.md).
-
-## Verified and not covered
-
-**Verified on the author's PC (Windows 11 build 26300).** The 48 tests that need no FFmpeg; every image, PDF, Markdown and zip conversion in the benchmark through the real worker pool; the command line for WebP, ICO and images-to-PDF; Markdown to PDF through Edge; the screenshots, which the app renders from its own windows after real conversions.
-
-**Verified in CI.** Build and all 59 tests on GitHub's `windows-latest` runner, including the video and audio conversions with the LGPL FFmpeg build and no GPU.
-
-**Not covered yet.**
-
-* **The drag-and-Shift gesture and the hotkey were not exercised by an automated test.** They rely on Windows showing a `SysDragImage` window during a shell drag (true for Explorer drags; some apps draw their own drag image and will not open the wheel) and on the Explorer automation interface for the selection.
-* GPU encoders: the NVENC, Quick Sync and AMF argument sets are unit-tested for selection, but no conversion has been run on a machine with each GPU.
-* Office to PDF was not run in a test: it depends on Microsoft Office or LibreOffice being installed. Without either, convi says so instead of converting.
-* HEIC input needs the HEIF and HEVC Video Extensions from the Microsoft Store; without them convi reports that and converts nothing.
-* JPEG XL output is hidden: the bundled libvips build cannot write it.
-* The right-click menu is the classic menu, so on Windows 11 it is under "Show more options".
-* The installer and the release ZIP are not code-signed yet, so Windows SmartScreen may warn on first run.
+Tag `vX.Y.Z` on `main` and push the tag. The [release workflow](.github/workflows/release.yml) runs the tests, publishes a self-contained ReadyToRun build with the LGPL FFmpeg in `engines\`, builds and tests the right-click menu DLL and its package, smoke-tests one conversion with the published `convi.exe`, then attaches `convi-setup.exe`, `convi-portable.zip` and `SHA256SUMS.txt` to a GitHub release whose notes are the matching section of [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Credits
 
-The gesture comes from Tangerine for Mac. Ideas, not code, were taken from [Filee](https://github.com/KnifeLemon/Filee) (on-demand engines, parallel queue), [OrbitDrop](https://github.com/i3sam/OrbitDrop) (SysDragImage detection, native drop target, undo) and [Open-Tangerine](https://github.com/sintaxerrorpvtltd/Open-Tangerine) (a separate worker process). Third-party components and their licences: [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+The gesture comes from Tangerine for Mac. Ideas, not code, were taken from [Filee](https://github.com/KnifeLemon/Filee) (on-demand engines, parallel queue, the packaged right-click entry and the default wheel size), [OrbitDrop](https://github.com/i3sam/OrbitDrop) (SysDragImage detection, native drop target, undo) and [Open-Tangerine](https://github.com/sintaxerrorpvtltd/Open-Tangerine) (a separate worker process). Third-party components and their licences: [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+
+## Contributing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), the [code of conduct](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).
 
 ## Author
 

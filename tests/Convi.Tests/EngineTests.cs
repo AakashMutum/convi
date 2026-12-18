@@ -217,23 +217,23 @@ public class DocumentEngineTests : IDisposable
     }
 
     [Fact]
-    public void Markdown_to_html()
+    public async Task Markdown_to_html()
     {
         var md = Path.Combine(dir, "notes.md");
         File.WriteAllText(md, "# Title\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
-        var html = Assert.Single(EngineHost.RunAsync(new JobRequest { Id = "t", TargetId = "md.html", Inputs = [md] }).Result.Outputs);
+        var html = Assert.Single((await EngineHost.RunAsync(new JobRequest { Id = "t", TargetId = "md.html", Inputs = [md] })).Outputs);
         var text = File.ReadAllText(html);
         Assert.Contains("<h1", text);
         Assert.Contains("<table>", text);
     }
 
     [Fact]
-    public void Markdown_to_pdf_with_edge()
+    public async Task Markdown_to_pdf_with_edge()
     {
         if (DocumentEngine.FindEdge() is null) return; // Edge ships with Windows 10 and 11
         var md = Path.Combine(dir, "notes.md");
         File.WriteAllText(md, "# Printed by convi\n\nSome text.");
-        var pdf = Assert.Single(EngineHost.RunAsync(new JobRequest { Id = "t", TargetId = "md.pdf", Inputs = [md] }).Result.Outputs);
+        var pdf = Assert.Single((await EngineHost.RunAsync(new JobRequest { Id = "t", TargetId = "md.pdf", Inputs = [md] })).Outputs);
         Assert.StartsWith("%PDF", File.ReadAllText(pdf)[..4]);
     }
 }

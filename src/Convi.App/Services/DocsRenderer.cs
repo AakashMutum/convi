@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Rectangle = System.Windows.Shapes.Rectangle;
 using Convi.App.Views;
 using Convi.Core;
 using NetVips;
@@ -26,6 +27,8 @@ public static class DocsRenderer
             if (Directory.Exists(samples)) Directory.Delete(samples, true);
             Directory.CreateDirectory(samples);
             var photos = MakeSamples(samples);
+            // Solid backgrounds for the regular shots; glass gets its own, captured from the screen.
+            ThemeService.Apply(ThemeChoice.Light, Palettes.DefaultId, glass: false);
 
             var main = app.MainWin;
             main.Left = -20000;
@@ -74,12 +77,17 @@ public static class DocsRenderer
             await Settle();
             Save(main, Path.Combine(folder, "main-empty.png"));
 
-            var settings = new SettingsWindow(new Settings()) { Left = -20000, Top = 0 };
+            var settings = new SettingsWindow(app) { Left = -20000, Top = 0 };
             settings.Show();
             await Settle();
             // The whole settings page, not just what fits in the scroll view.
             SaveElement(settings.Body, Path.Combine(folder, "settings.png"), settings.Background, new Thickness(24, 18, 24, 18));
             settings.Close();
+
+            await RenderThemes(main, photos, folder);
+            await RenderWheelGif(app, photos, folder);
+            await RenderBanner(app, photos, folder);
+            ThemeService.Apply(ThemeChoice.Light, Palettes.DefaultId, glass: false);
 
             Console.WriteLine("Rendered screenshots to " + folder);
         }
@@ -91,6 +99,160 @@ public static class DocsRenderer
         {
             app.Quit();
         }
+    }
+
+    /// <summary>The main window in four colour schemes, two light and two dark, in one picture.</summary>
+    private static async Task RenderThemes(MainWindow main, List<string> photos, string folder)
+    {
+        main.SetFiles(photos);
+        (string Id, bool Dark)[] looks = [("ocean", false), ("plum", true), ("ember", false), ("forest", true)];
+        var shots = new List<BitmapSource>();
+        foreach (var (id, dark) in looks)
+        {
+            ThemeService.Apply(dark ? ThemeChoice.Dark : ThemeChoice.Light, id, glass: false);
+            await Settle();
+            var root = (FrameworkElement)VisualTreeHelper.GetChild(main, 0);
+            var bmp = new RenderTargetBitmap((int)root.ActualWidth * 2, (int)root.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
+            bmp.Render(root);
+            bmp.Freeze();
+            shots.Add(bmp);
+        }
+        const double gap = 16;
+        var cellW = shots[0].Width / 2;
+        var cellH = shots[0].Height / 2;
+        var w = cellW * 2 + gap * 3;
+        var h = cellH * 2 + gap * 3;
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            for (var i = 0; i < shots.Count; i++)
+            {
+                var r = new Rect(gap + (i % 2) * (cellW + gap), gap + (i / 2) * (cellH + gap), cellW, cellH);
+                dc.PushClip(new RectangleGeometry(r, 12, 12));
+                dc.DrawImage(shots[i], r);
+                dc.Pop();
+                dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(40, 0, 0, 0)), 1), r, 12, 12);
+            }
+        }
+        Write(w, h, bmp => bmp.Render(dv), Path.Combine(folder, "themes.png"));
+        ThemeService.Apply(ThemeChoice.Light, Palettes.DefaultId, glass: false);
+    }
+
+    /// <summary>
+    /// An animated GIF of the wheel: it opens, the pointer moves round the
+    /// slices, Shift switches to Tools. Every frame is the real wheel drawn by the app.
+    /// </summary>
+    private static async Task RenderWheelGif(App app, List<string> photos, string folder)
+    {
+        var wheel = new WheelWindow(app.IsAvailable);
+        wheel.Configure(Settings.DefaultWheelRadius, 0);
+        wheel.Left = -20000;
+        wheel.Show();
+        var frames = new List<(byte[] Png, int Ms)>();
+        var backdrop = new LinearGradientBrush(Color.FromRgb(0xE9, 0xF2, 0xEE), Color.FromRgb(0xFF, 0xFA, 0xCD), 45);
+        backdrop.Freeze();
+
+        async Task Frame(TargetMode mode, int hover, double zoom, int ms)
+        {
+            var canvas = wheel.Showcase(photos, mode, hover);
+            canvas.RenderTransformOrigin = new Point(0.5, 0.5);
+            canvas.LayoutTransform = Transform.Identity;
+            wheel.ShowcaseZoom(zoom);
+            await Settle();
+            var size = canvas.Width;
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(backdrop, null, new Rect(0, 0, size, size));
+                dc.DrawRectangle(new VisualBrush(canvas), null, new Rect(0, 0, size, size));
+            }
+            var bmp = new RenderTargetBitmap((int)(size * 1.5), (int)(size * 1.5), 144, 144, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using var ms2 = new MemoryStream();
+            enc.Save(ms2);
+            frames.Add((ms2.ToArray(), ms));
+        }
+
+        foreach (var z in new[] { 0.86, 0.94, 1.01, 1.0 }) await Frame(TargetMode.Convert, -1, z, 40);
+        await Frame(TargetMode.Convert, -1, 1, 500);
+        foreach (var i in new[] { 0, 1, 2, 3 }) await Frame(TargetMode.Convert, i, 1, 550);
+        await Frame(TargetMode.Tools, -1, 1, 600);
+        foreach (var i in new[] { 0, 1, 4 }) await Frame(TargetMode.Tools, i, 1, 550);
+        await Frame(TargetMode.Actions, 1, 1, 900);
+        wheel.Close();
+
+        var images = frames.Select(f => VImage.NewFromBuffer(f.Png).Flatten()).ToArray();
+        using var strip = VImage.Arrayjoin(images, across: 1);
+        using var gif = strip.Mutate(m =>
+        {
+            m.Set(GValue.GIntType, "page-height", images[0].Height);
+            m.Set(GValue.ArrayIntType, "delay", frames.Select(f => f.Ms).ToArray());
+            m.Set(GValue.GIntType, "loop", 0);
+        });
+        gif.Gifsave(Path.Combine(folder, "wheel.gif"), effort: 7, bitdepth: 8);
+        foreach (var i in images) i.Dispose();
+    }
+
+    /// <summary>The README banner, drawn with the app's own logo and a real wheel.</summary>
+    private static async Task RenderBanner(App app, List<string> photos, string folder)
+    {
+        const double W = 1280, H = 400;
+        var teal = Color.FromRgb(0x3D, 0x8D, 0x7A);
+        var deep = Color.FromRgb(0x1F, 0x4E, 0x43);
+        var chiffon = Color.FromRgb(0xFF, 0xFA, 0xCD);
+
+        var wheel = new WheelWindow(app.IsAvailable);
+        wheel.Configure(Settings.DefaultWheelRadius, 0);
+        wheel.Left = -20000;
+        wheel.Show();
+        var canvas = wheel.Showcase(photos, TargetMode.Convert, 2);
+        await Settle();
+
+        var root = new Grid { Width = W, Height = H, ClipToBounds = true };
+        root.Background = new LinearGradientBrush(teal, deep, new Point(0, 0), new Point(1, 1));
+        // Soft chiffon glows behind the text and the wheel.
+        foreach (var (x, y, r, a) in new[] { (180.0, 60.0, 260.0, 0.16), (1010.0, 210.0, 300.0, 0.20), (620.0, 420.0, 200.0, 0.10) })
+        {
+            var glow = new System.Windows.Shapes.Ellipse
+            {
+                Width = r * 2, Height = r * 2, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(x - r, y - r, 0, 0),
+                Fill = new RadialGradientBrush(Color.FromArgb((byte)(a * 255), chiffon.R, chiffon.G, chiffon.B), Color.FromArgb(0, chiffon.R, chiffon.G, chiffon.B)),
+            };
+            root.Children.Add(glow);
+        }
+
+        var text = new StackPanel { Margin = new Thickness(72, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Width = 640, HorizontalAlignment = HorizontalAlignment.Left };
+        var title = new StackPanel { Orientation = Orientation.Horizontal };
+        title.Children.Add(new System.Windows.Controls.Image { Source = new BitmapImage(new Uri("pack://application:,,,/Assets/convi.png")), Width = 76, Height = 76, Margin = new Thickness(0, 0, 18, 0) });
+        title.Children.Add(new TextBlock { Text = "convi", FontSize = 84, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(chiffon), FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -10, 0, 0) });
+        text.Children.Add(title);
+        text.Children.Add(new TextBlock { Text = "Drag a file. Tap Shift. Drop it on a format.", FontSize = 30, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(chiffon), Margin = new Thickness(4, 14, 0, 0), FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI") });
+        text.Children.Add(new TextBlock { Text = "A fast, private file converter for Windows. Images, PDFs, Office, video and audio, converted on your own PC.", FontSize = 19, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromArgb(225, chiffon.R, chiffon.G, chiffon.B)), Margin = new Thickness(4, 12, 0, 0) });
+        var chips = new WrapPanel { Margin = new Thickness(0, 22, 0, 0) };
+        foreach (var c in new[] { "Offline", "GPU video", "Never overwrites", "Undo" })
+        {
+            chips.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(40, 255, 250, 205)), BorderBrush = new SolidColorBrush(Color.FromArgb(110, 255, 250, 205)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 5, 14, 6), Margin = new Thickness(4, 0, 6, 0),
+                Child = new TextBlock { Text = c, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(chiffon) },
+            });
+        }
+        text.Children.Add(chips);
+        root.Children.Add(text);
+
+        var wheelImage = new Rectangle { Width = canvas.Width * 1.08, Height = canvas.Height * 1.08, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 70, 0), Fill = new VisualBrush(canvas) };
+        root.Children.Add(wheelImage);
+
+        root.Measure(new Size(W, H));
+        root.Arrange(new Rect(0, 0, W, H));
+        root.UpdateLayout();
+        await Settle();
+        Write(W, H, bmp => bmp.Render(root), Path.Combine(folder, "banner.png"));
+        wheel.Close();
     }
 
     private static async Task Settle()

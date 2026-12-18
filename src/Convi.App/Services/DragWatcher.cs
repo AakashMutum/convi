@@ -21,6 +21,15 @@ public sealed class DragWatcher : IDisposable
     /// <summary>The drag ended (button released).</summary>
     public event Action? DragEnded;
 
+    /// <summary>A drag started while Shift was already held.</summary>
+    public event Action? StartedWithShift;
+
+    /// <summary>React to Shift taps during a drag.</summary>
+    public bool TapShift { get; set; } = true;
+
+    /// <summary>React to drags that start with Shift held.</summary>
+    public bool HoldShift { get; set; }
+
     public bool IsDragging { get; private set; }
     private bool shownThisDrag;
 
@@ -54,8 +63,14 @@ public sealed class DragWatcher : IDisposable
 
         IsDragging = true;
         shownThisDrag = false;
-        // A Shift already held when the drag began does not count as a tap.
+        // A Shift already held when the drag began does not count as a tap,
+        // but opens the wheel straight away when "Hold Shift, then drag" is on.
         shiftWasDown = Native.IsDown(Native.VK_SHIFT);
+        if (shiftWasDown && HoldShift)
+        {
+            shownThisDrag = true;
+            StartedWithShift?.Invoke();
+        }
         timer.Start();
     }
 
@@ -71,7 +86,8 @@ public sealed class DragWatcher : IDisposable
         }
 
         var shift = Native.IsDown(Native.VK_SHIFT);
-        if (shift && !shiftWasDown)
+        // Once the wheel is open, Shift cycles its pages whichever way it was opened.
+        if (shift && !shiftWasDown && (TapShift || shownThisDrag))
         {
             ShiftTapped?.Invoke(!shownThisDrag);
             shownThisDrag = true;

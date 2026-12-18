@@ -23,7 +23,7 @@ flowchart TB
         Wn[up to 6 workers]
         FF[ffmpeg.exe children]
     end
-    Ctx[Right-click: convi.exe --wheel file] -->|named pipe| Pipe
+    Ctx[Right-click: ConviMenu.dll starts convi.exe --wheel files] -->|named pipe| Pipe
     Drag --> Wheel
     Hot --> Wheel
     Pipe --> Wheel
@@ -55,8 +55,9 @@ sequenceDiagram
     participant W as WheelWindow
     participant J as JobManager
     E->>D: EVENT_OBJECT_SHOW for SysDragImage
+    D->>D: Shift already held? (Hold Shift, then drag)
     D->>D: poll Shift every 12 ms while the drag image is visible
-    D->>W: Shift tapped: show at cursor (already built, not activated)
+    D->>W: Shift tapped, or held at the start: show at cursor (already built, not activated)
     E->>W: DragEnter with the file list (OLE drop target)
     W->>W: build slices for these files, highlight under cursor
     D->>W: Shift tapped again: Convert, then Tools, then Actions
@@ -70,9 +71,11 @@ Choices that keep this fast and safe:
 * **The wheel is created at start-up** with a placeholder file and rendered once off screen, so the first real open only swaps the slices. Measured open time: median 14.8 ms, max 43.2 ms ([BENCHMARKS.md](BENCHMARKS.md)).
 * **The wheel never takes focus during a drag** (`WS_EX_NOACTIVATE`), so Explorer keeps the drag and the drop is a normal OLE drop. Releasing outside the wheel, or Escape, cancels with no side effects.
 * **Shift is polled only while the drag image is visible.** No low-level keyboard or mouse hook is installed.
+* **Each way in is its own switch.** "Drag, then tap Shift" and "Hold Shift, then drag" are two flags on the same watcher; the watcher stops listening for drag images only when both are off. The hotkey and the right-click entry are switched separately.
+* **Size and motion are settings.** `WheelWindow.Configure(radius, motionMs)` rebuilds the slice geometry (inner radius 0.42 of the outer, labels scaled with it) once when the setting changes, never per open. The open animation is a scale from 0.85 with a slight overshoot plus a fade; hover moves the slice out 7 px and fades its fill and label colour over the same duration. At 0 ms everything snaps.
 * **Click mode** is the same window, activated, for the hotkey and the right-click menu. Keys 1 to 8 pick a slice, and Shift or Tab switches between Convert, Tools and Actions.
 
-The hotkey reads the current Explorer selection through the `Shell.Application` COM object. The right-click entry starts `convi.exe --wheel` per file; a second instance forwards its files over the named pipe and exits, and the first instance waits 220 ms to gather a multi-file selection into one wheel.
+The hotkey reads the current Explorer selection through the `Shell.Application` COM object. The right-click entry starts one `convi.exe --wheel a b c` for the whole selection (very long selections go through a list file, `--wheel-list`); if convi is already running, the new process forwards the files over the named pipe and exits.
 
 ## Running a job
 
@@ -143,20 +146,50 @@ FFmpeg is found in this order: `engines\ffmpeg.exe` next to `convi.exe` (release
 
 Office is always closed at the end of a job, including after an error, so no hidden `WINWORD.EXE` is left behind.
 
+## Right-click entry
+
+Windows 11 shows only packaged apps in the top level of the right-click menu; a classic `shell\verb` registry entry lands under "Show more options". convi therefore ships two small pieces next to `convi.exe`:
+
+* `ConviMenu.dll` ([`native/ConviMenu`](../native/ConviMenu/ConviMenu.c)), about 200 lines of C. It implements `IExplorerCommand`: the title "Convert with convi", the convi icon, and `Invoke`, which starts `convi.exe --wheel` with the selected paths. `GetState` hides the entry for folders and whenever `HKCU\Software\convi\ExplorerMenu` is 0, so switching it off in Settings needs no permission.
+* `ConviMenu.msix` ([`installer/explorer-menu`](../installer/explorer-menu/AppxManifest.xml)), a sparse package: just a manifest and a logo. Its manifest declares the DLL as a COM surrogate server and a `FileExplorerContextMenus` verb for every file type. It is registered with the install folder as its external location, which needs administrator rights once. Its publisher carries the OID Windows reserves for unsigned packages.
+
+```mermaid
+sequenceDiagram
+    participant U as Settings or installer
+    participant P as PowerShell (elevated, once)
+    participant X as Explorer
+    participant M as ConviMenu.dll
+    participant C as convi.exe
+    U->>U: ExplorerMenu = 1 in HKCU
+    U->>P: Add-AppxPackage ConviMenu.msix -ExternalLocation install folder
+    X->>M: right-click on files: GetState
+    M-->>X: shown (files, switch on) or hidden
+    X->>M: Invoke
+    M->>C: convi.exe --wheel "a" "b"
+```
+
+Where the package cannot be used (Windows 10, a source build without the DLL, or the permission prompt declined), Settings falls back to the classic `HKCU\Software\Classes\*\shell\convi` entry. `ExplorerMenu.IsRegistered` checks for the package with two kernel32 calls (`PackageFamilyNameFromId`, `GetPackagesByPackageFamily`) instead of starting PowerShell. The uninstaller runs `convi.exe --explorer-menu remove`, which removes the package and both registry entries.
+
 ## Shell integration
 
-All under `HKCU`, so no admin rights are needed:
+Start with Windows is `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\convi`. It and the right-click entry are off until the user turns them on in Settings or in the installer, and the uninstaller removes both.
 
-* `Software\Classes\*\shell\convi` for the right-click entry.
-* `Software\Microsoft\Windows\CurrentVersion\Run\convi` for start with Windows.
+## Themes
 
-Both are off until the user turns them on in Settings or in the installer. The uninstaller removes both.
+Colours are computed, not hand-picked per theme. [`Palettes.cs`](../src/Convi.Core/Palettes.cs) turns a seed (an accent and a light and dark background) into every brush the app uses, and pushes each text colour towards black or white until it reaches its contrast target against every background it sits on: 12:1 for body text, 4.6:1 for accent text, secondary text and button labels. The tests check all seven schemes in both modes and 216 generated accents.
+
+* **Windows accent** reads `HKCU\Software\Microsoft\Windows\DWM\AccentColor`.
+* **Wallpaper** decodes the wallpaper at 64 px wide and picks the hue with the most saturated, bright pixels, so a blue sky beats a larger grey road. Grey wallpapers fall back to the Windows accent.
+* Both are re-read when Windows reports a colour or wallpaper change (debounced 250 ms). The wallpaper colour is cached until then.
+* **Glass** is the Windows 11 Mica backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`, build 22621 and later) under a window background at 66% (light) or 74% (dark) opacity. Cards stay at 88% and floating panels at 92%, so text contrast barely moves.
+
+All brushes are frozen, and a theme change swaps one resource dictionary, so every open window updates at once. Settings applies each change immediately and saves 400 ms after the last one.
 
 ## Settings
 
-`%APPDATA%\convi\settings.json`. A missing or broken file means defaults. Fields: theme, output folder (empty means next to the source), drag wheel on or off, hotkey on or off, result card on or off, GPU, quality, keep metadata, parallel jobs (0 means pick from the CPU count) and minimize to tray. The right-click entry and start with Windows are not stored here: Settings reads and writes the registry keys directly, so the installer and the app always agree.
+`%APPDATA%\convi\settings.json`. A missing or broken file means defaults. Fields: mode, colour scheme, glass, wheel size and animation, the two drag triggers, output folder (empty means next to the source), drag wheel on or off, hotkey on or off, result card on or off, GPU, quality, keep metadata, parallel jobs (0 means pick from the CPU count) and minimize to tray. Values outside their range (a hand-edited wheel size of 9999, an unknown scheme) are brought back into range on load. The right-click entry and start with Windows are not stored here: Settings reads and writes the registry directly, so the installer and the app always agree.
 
 ## Builds and releases
 
-* `ci.yml` runs on every push to `main` and on pull requests: build, then all tests on `windows-latest`, with the LGPL FFmpeg build downloaded so the media tests run.
-* `release.yml` runs on a `vX.Y.Z` tag: tests, a self-contained ReadyToRun publish of both executables into one folder, FFmpeg copied into `engines\`, a smoke test that converts one image with the published `convi.exe`, then the portable ZIP, the Inno Setup installer and `SHA256SUMS.txt` attached to a GitHub release. The release notes are the matching section of `CHANGELOG.md`.
+* `ci.yml` runs on every push to `main` and on pull requests: build, then all tests on `windows-latest`, with the LGPL FFmpeg build downloaded so the media tests run. A second job builds `ConviMenu.dll` with MSVC and `ConviMenu.msix` with `makeappx`, runs `Test-ConviMenu.ps1` against the DLL, then registers the package next to a built `convi.exe` and removes it again.
+* `release.yml` runs on a `vX.Y.Z` tag: tests, a self-contained ReadyToRun publish of both executables into one folder, FFmpeg copied into `engines\`, the right-click DLL and package built and tested, a smoke test that converts one image with the published `convi.exe`, then the portable ZIP, the Inno Setup installer and `SHA256SUMS.txt` attached to a GitHub release. The release notes are the matching section of `CHANGELOG.md`.

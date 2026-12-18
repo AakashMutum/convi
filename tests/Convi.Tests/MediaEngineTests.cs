@@ -48,14 +48,14 @@ public class MediaEngineTests : IDisposable
     [InlineData("aud.flac", ".flac")]
     [InlineData("tool.video-10mb", ".mp4")]
     [InlineData("tool.video-mute", ".mp4")]
-    public void Converts_video_and_audio(string target, string ext)
+    public async Task Converts_video_and_audio(string target, string ext)
     {
         if (Ffmpeg is null) return;
         var result = Run(target, Clip());
         var output = Assert.Single(result.Outputs);
         Assert.EndsWith(ext, output);
         Assert.True(new FileInfo(output).Length > 1000);
-        var info = MediaEngine.Probe(Ffmpeg, output, CancellationToken.None).GetAwaiter().GetResult();
+        var info = await MediaEngine.Probe(Ffmpeg, output, CancellationToken.None);
         if (ext != ".gif") Assert.InRange(info.Duration.TotalSeconds, 3.5, 4.5);
         if (target == "tool.video-mute") Assert.False(info.HasAudio);
     }

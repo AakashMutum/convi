@@ -29,12 +29,48 @@
     </Style>
 
     <Style x:Key="ConviWindow" TargetType="Window">
-        <Setter Property="Background" Value="{DynamicResource Bg}"/>
+        <Setter Property="Background" Value="{DynamicResource WindowBg}"/>
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
         <Setter Property="UseLayoutRounding" Value="True"/>
         <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
     </Style>
+
+    <!--
+      Hover motion. Every interactive control fades a highlight layer in and
+      lifts or grows a little, eased, instead of snapping. Only opacity and
+      render transforms are animated, which the GPU composes without layout.
+    -->
+    <Duration x:Key="HoverIn">0:0:0.14</Duration>
+    <Duration x:Key="HoverOut">0:0:0.22</Duration>
+    <CubicEase x:Key="Ease" EasingMode="EaseOut"/>
+
+    <Storyboard x:Key="LiftIn">
+        <DoubleAnimation Storyboard.TargetName="hl" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource HoverIn}" EasingFunction="{StaticResource Ease}"/>
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[0].ScaleX" To="1.03" Duration="{StaticResource HoverIn}" EasingFunction="{StaticResource Ease}"/>
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[0].ScaleY" To="1.03" Duration="{StaticResource HoverIn}" EasingFunction="{StaticResource Ease}"/>
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[1].Y" To="-1.5" Duration="{StaticResource HoverIn}" EasingFunction="{StaticResource Ease}"/>
+    </Storyboard>
+    <Storyboard x:Key="LiftOut">
+        <DoubleAnimation Storyboard.TargetName="hl" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource HoverOut}" EasingFunction="{StaticResource Ease}"/>
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[0].ScaleX" To="1" Duration="{StaticResource HoverOut}" EasingFunction="{StaticResource Ease}"/>
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[0].ScaleY" To="1" Duration="{StaticResource HoverOut}" EasingFunction="{StaticResource Ease}"/>
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[1].Y" To="0" Duration="{StaticResource HoverOut}" EasingFunction="{StaticResource Ease}"/>
+    </Storyboard>
+    <Storyboard x:Key="Press">
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[0].ScaleX" To="0.97" Duration="0:0:0.08"/>
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[0].ScaleY" To="0.97" Duration="0:0:0.08"/>
+    </Storyboard>
+    <Storyboard x:Key="Release">
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[0].ScaleX" To="1.03" Duration="0:0:0.12" EasingFunction="{StaticResource Ease}"/>
+        <DoubleAnimation Storyboard.TargetName="root" Storyboard.TargetProperty="RenderTransform.Children[0].ScaleY" To="1.03" Duration="0:0:0.12" EasingFunction="{StaticResource Ease}"/>
+    </Storyboard>
+    <Storyboard x:Key="FadeIn">
+        <DoubleAnimation Storyboard.TargetName="hl" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource HoverIn}" EasingFunction="{StaticResource Ease}"/>
+    </Storyboard>
+    <Storyboard x:Key="FadeOut">
+        <DoubleAnimation Storyboard.TargetName="hl" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource HoverOut}" EasingFunction="{StaticResource Ease}"/>
+    </Storyboard>
 
     <!-- Primary button: the one action that will happen. -->
     <Style x:Key="PrimaryButton" TargetType="Button">
@@ -49,19 +85,30 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <TransformGroup><ScaleTransform/><TranslateTransform/></TransformGroup>
+                        </Grid.RenderTransform>
+                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="8"/>
+                        <Border x:Name="hl" Background="{DynamicResource ButtonFillHover}" CornerRadius="8" Opacity="0"/>
+                        <Border CornerRadius="8" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="0,1,0,0"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="focus" CornerRadius="8" BorderBrush="{DynamicResource Text}" BorderThickness="2" Visibility="Collapsed"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource ButtonFillHover}"/>
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource LiftIn}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource LiftOut}"/></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource Press}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource Release}"/></Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Text}"/>
-                            <Setter TargetName="b" Property="BorderThickness" Value="2"/>
+                            <Setter TargetName="focus" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="b" Property="Opacity" Value="0.45"/>
+                            <Setter TargetName="root" Property="Opacity" Value="0.45"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -81,19 +128,29 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}"
-                            BorderBrush="Transparent" BorderThickness="1">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <TransformGroup><ScaleTransform/><TranslateTransform/></TransformGroup>
+                        </Grid.RenderTransform>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="7"/>
+                        <Border x:Name="hl" Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="7" Opacity="0"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="focus" CornerRadius="7" BorderBrush="{DynamicResource Accent}" BorderThickness="1.5" Visibility="Collapsed"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/>
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource LiftIn}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource LiftOut}"/></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource Press}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource Release}"/></Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="focus" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="b" Property="Opacity" Value="0.45"/>
+                            <Setter TargetName="root" Property="Opacity" Value="0.45"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -101,7 +158,7 @@
         </Setter>
     </Style>
 
-    <!-- Target chip in the main window. -->
+    <!-- Target chip in the main window: lifts and fills with the accent on hover. -->
     <Style x:Key="ChipButton" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -116,19 +173,46 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="16" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <TransformGroup><ScaleTransform/><TranslateTransform/></TransformGroup>
+                        </Grid.RenderTransform>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="16"/>
+                        <Border x:Name="hl" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="16" Opacity="0"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="focus" CornerRadius="16" BorderBrush="{DynamicResource AccentStrong}" BorderThickness="2" Visibility="Collapsed"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource ButtonFill}"/>
-                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource ButtonFill}"/>
-                            <Setter Property="Foreground" Value="{DynamicResource ButtonText}"/>
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource LiftIn}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource LiftOut}"/></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource Press}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource Release}"/></Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                            <Setter TargetName="b" Property="BorderThickness" Value="2"/>
+                            <Setter TargetName="focus" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A row that can be hovered: list items, setting rows, theme tiles. -->
+    <Style x:Key="HoverRow" TargetType="ContentControl">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid x:Name="root" Background="Transparent">
+                        <Border x:Name="hl" CornerRadius="8" Background="{DynamicResource Hover}" Opacity="0"/>
+                        <ContentPresenter/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}"/></Trigger.ExitActions>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -137,7 +221,7 @@
     </Style>
 
     <Style x:Key="Card" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource Surface}"/>
+        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="12"/>
@@ -161,7 +245,7 @@
         </Setter>
     </Style>
 
-    <!-- Toggle switch look for CheckBox. -->
+    <!-- Toggle switch look for CheckBox. The knob slides and the track fills. -->
     <Style x:Key="Toggle" TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
@@ -171,28 +255,50 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <Grid Background="Transparent">
+                    <Grid x:Name="root" Background="Transparent">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
+                        <Border x:Name="hl" Grid.ColumnSpan="2" Margin="-8,-6" CornerRadius="8" Background="{DynamicResource Hover}" Opacity="0"/>
                         <ContentPresenter VerticalAlignment="Center" Margin="0,0,16,0"/>
-                        <Border x:Name="track" Grid.Column="1" Width="40" Height="20" CornerRadius="10"
-                                Background="Transparent" BorderBrush="{DynamicResource TextSecondary}" BorderThickness="1.5">
-                            <Ellipse x:Name="knob" Width="12" Height="12" Fill="{DynamicResource TextSecondary}"
-                                     HorizontalAlignment="Left" Margin="3,0,0,0"/>
-                        </Border>
+                        <Grid Grid.Column="1" Width="40" Height="20">
+                            <Border x:Name="track" CornerRadius="10" Background="Transparent" BorderBrush="{DynamicResource TextSecondary}" BorderThickness="1.5"/>
+                            <Border x:Name="fill" CornerRadius="10" Background="{DynamicResource ButtonFill}" Opacity="0"/>
+                            <Ellipse x:Name="knob" Width="12" Height="12" Fill="{DynamicResource TextSecondary}" HorizontalAlignment="Left" Margin="4,0,0,0">
+                                <Ellipse.RenderTransform><TranslateTransform x:Name="slide"/></Ellipse.RenderTransform>
+                            </Ellipse>
+                        </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}"/></Trigger.ExitActions>
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="track" Property="Background" Value="{DynamicResource ButtonFill}"/>
-                            <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource ButtonFill}"/>
                             <Setter TargetName="knob" Property="Fill" Value="{DynamicResource ButtonText}"/>
-                            <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
-                            <Setter TargetName="knob" Property="Margin" Value="0,0,3,0"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="slide" Storyboard.TargetProperty="X" To="20" Duration="0:0:0.18" EasingFunction="{StaticResource Ease}"/>
+                                        <DoubleAnimation Storyboard.TargetName="fill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="slide" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.18" EasingFunction="{StaticResource Ease}"/>
+                                        <DoubleAnimation Storyboard.TargetName="fill" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.45"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -200,7 +306,7 @@
         </Setter>
     </Style>
 
-    <!-- Segmented choice (theme picker). -->
+    <!-- Segmented choice (light, dark, system). -->
     <Style x:Key="Segment" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
@@ -210,16 +316,55 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="b" CornerRadius="7" Padding="14,6" Background="Transparent">
-                        <ContentPresenter HorizontalAlignment="Center"/>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="hl" CornerRadius="7" Background="{DynamicResource Hover}" Opacity="0"/>
+                        <Border x:Name="on" CornerRadius="7" Background="{DynamicResource ButtonFill}" Opacity="0"/>
+                        <ContentPresenter Margin="14,6" HorizontalAlignment="Center"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/>
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource FadeIn}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource FadeOut}"/></Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="b" Property="Background" Value="{DynamicResource ButtonFill}"/>
                             <Setter Property="Foreground" Value="{DynamicResource ButtonText}"/>
+                            <Setter TargetName="on" Property="Opacity" Value="1"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Colour scheme tile in Settings: lifts on hover, outlined when chosen. -->
+    <Style x:Key="Tile" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid x:Name="root" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <TransformGroup><ScaleTransform/><TranslateTransform/></TransformGroup>
+                        </Grid.RenderTransform>
+                        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="10"/>
+                        <Border x:Name="hl" Background="{DynamicResource Hover}" CornerRadius="10" Opacity="0"/>
+                        <ContentPresenter Margin="6"/>
+                        <Border x:Name="ring" BorderBrush="{DynamicResource AccentStrong}" BorderThickness="2" CornerRadius="10" Opacity="0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource LiftIn}"/></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource LiftOut}"/></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="ring" Property="Opacity" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="ring" Property="Opacity" Value="0.6"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

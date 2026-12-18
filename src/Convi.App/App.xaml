@@ -5,8 +5,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- Index 0 is the palette; ThemeService swaps it at run time. -->
-                <ResourceDictionary Source="Themes/Light.xaml"/>
+                <!-- Index 0 holds the colour brushes; ThemeService builds them at run time. -->
+                <ResourceDictionary/>
                 <ResourceDictionary Source="Themes/Styles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

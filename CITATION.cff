@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "convi: convert files right where they are"
+abstract: "convi is a Windows file converter: drag files in Explorer, tap Shift and drop them on a format. Images, PDFs, Office files, video and audio are converted on your own PC, in a separate worker process, without touching the original."
+authors:
+  - family-names: "Mutum"
+    given-names: "Aakash Singh"
+version: "0.2.0"
+date-released: "2026-12-19"
+license: MIT
+repository-code: "https://github.com/AakashMutum/convi"
+type: software

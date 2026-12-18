@@ -46,6 +46,10 @@ jobs:
           New-Item -ItemType Directory -Force "$out\engines" | Out-Null
           Copy-Item "$env:FFMPEG_BIN\ffmpeg.exe", "$env:FFMPEG_BIN\ffprobe.exe" "$out\engines\"
           Copy-Item (Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Recurse -Filter LICENSE.txt | Select-Object -First 1).FullName "$out\engines\FFMPEG-LICENSE.txt"
+          # Right-click menu: ConviMenu.dll and its sparse package, next to convi.exe.
+          ./native/ConviMenu/build.ps1 -Out $out
+          powershell -NoProfile -ExecutionPolicy Bypass -File native/ConviMenu/Test-ConviMenu.ps1 -Dll "$out\ConviMenu.dll"
+          if ($LASTEXITCODE -ne 0) { throw 'right-click menu test failed' }
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md, README.md $out
           Get-ChildItem $out -Recurse -Filter *.pdb | Remove-Item
           # Smoke test the published build: one real conversion through the worker.

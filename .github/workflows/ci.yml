@@ -31,3 +31,31 @@ jobs:
 
       - name: Test
         run: dotnet test convi.sln -c Release --no-build --logger "console;verbosity=normal"
+
+  explorer-menu:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build ConviMenu.dll and ConviMenu.msix
+        shell: pwsh
+        run: ./native/ConviMenu/build.ps1 -Out menu
+
+      - name: Check the menu command (title, icon, on and off, files only, starts convi)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File native/ConviMenu/Test-ConviMenu.ps1 -Dll menu\ConviMenu.dll
+
+      - name: Register the package next to a built convi.exe, then remove it
+        shell: pwsh
+        run: |
+          dotnet build src/Convi.App -c Release -o app
+          Copy-Item menu\* app\
+          Add-AppxPackage -Path app\ConviMenu.msix -ExternalLocation "$pwd\app" -AllowUnsigned -ForceUpdateFromAnyVersion
+          $p = Get-AppxPackage -Name convi.ExplorerMenu
+          if (-not $p) { throw 'package did not register' }
+          $p | Format-List Name, PackageFamilyName, Version, IsDevelopmentMode | Out-Host
+          Remove-AppxPackage $p.PackageFullName
+          if (Get-AppxPackage -Name convi.ExplorerMenu) { throw 'package did not remove' }

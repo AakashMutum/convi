@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using Convi.App.Services;
 using Convi.App.Views;
@@ -38,6 +38,23 @@ public partial class App : Application
             return;
         }
 
+        // Installer and uninstaller: convi --explorer-menu on|off|remove
+        if (args.Length > 1 && args[0] == "--explorer-menu")
+        {
+            Dispatcher.InvokeAsync(async () =>
+            {
+                var code = 0;
+                try
+                {
+                    if (args[1] == "remove") await ExplorerMenu.RemoveAsync();
+                    else await ExplorerMenu.SetAsync(args[1] == "on");
+                }
+                catch (Exception) { code = 1; }
+                Shutdown(code);
+            });
+            return;
+        }
+
         var request = ParseArgs(args);
         var rendering = args.Contains("--render-docs") || args.Contains("--bench");
         instance = new SingleInstance();
@@ -50,10 +67,19 @@ public partial class App : Application
         }
 
         Settings = rendering ? new Settings() : Settings.Load();
-        ThemeService.Apply(Settings.Theme);
-        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) =>
+        ThemeService.Apply(Settings.Theme, Settings.Palette, Settings.Glass);
+        // Windows fires several of these in a row when the theme or wallpaper changes; react once.
+        var systemChanged = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (s, _) =>
         {
-            if (Settings.Theme == ThemeChoice.System) Dispatcher.BeginInvoke(() => ThemeService.Apply(ThemeChoice.System));
+            ((DispatcherTimer)s!).Stop();
+            ThemeService.OnSystemChanged(Microsoft.Win32.UserPreferenceCategory.General);
+        }, Dispatcher);
+        systemChanged.Stop();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, e) =>
+        {
+            if (e.Category is Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Desktop
+                or Microsoft.Win32.UserPreferenceCategory.Color or Microsoft.Win32.UserPreferenceCategory.VisualStyle)
+                Dispatcher.BeginInvoke(() => { systemChanged.Stop(); systemChanged.Start(); });
         };
 
         Jobs = new JobManager(Dispatcher, () => Settings);
@@ -75,6 +101,7 @@ public partial class App : Application
 
         CreateTray();
         wheel = new WheelWindow(IsAvailable);
+        wheel.Configure(Settings.WheelRadius, Settings.MotionMs);
         wheel.TargetChosen += (t, files) => Run(t, files);
         wheel.MoreChosen += files => ShowMain(files);
         wheel.Prewarm();
@@ -83,10 +110,10 @@ public partial class App : Application
         dragWatcher = new DragWatcher();
         dragWatcher.ShiftTapped += first =>
         {
-            if (!Settings.WheelEnabled) return;
             if (first || !wheel.IsOpen) wheel.OpenForDrag();
             else wheel.CycleMode();
         };
+        dragWatcher.StartedWithShift += () => wheel.OpenForDrag();
         // Leave a moment for the drop to land before closing the wheel.
         dragWatcher.DragEnded += () => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { if (wheel.IsOpen) wheel.HideWheel(); });
         ApplySettings();
@@ -108,6 +135,19 @@ public partial class App : Application
             "--tray" => "tray",
             _ => "open",
         };
+        // The right-click menu hands over very long selections as a list file, one path per line.
+        if (args is ["--wheel-list", var list, ..])
+        {
+            string[] listed = [];
+            try
+            {
+                listed = File.ReadAllLines(list, System.Text.Encoding.Unicode)
+                    .Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+                File.Delete(list);
+            }
+            catch (IOException) { }
+            return new InstanceRequest("wheel", listed);
+        }
         var files = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).Select(Path.GetFullPath).ToArray();
         return new InstanceRequest(cmd, files);
     }
@@ -164,24 +204,36 @@ public partial class App : Application
         MainWin.Activate();
     }
 
+    private SettingsWindow? settingsWindow;
+
     public void ShowSettings(Window? owner = null)
     {
-        var dlg = new SettingsWindow(Settings);
-        if (owner is { IsVisible: true }) dlg.Owner = owner;
-        else dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        if (dlg.ShowDialog() == true)
+        if (settingsWindow is { IsLoaded: true })
         {
-            Settings.Save();
-            ThemeService.Apply(Settings.Theme);
-            ApplySettings();
-            Jobs.ApplySettings();
+            settingsWindow.Activate();
+            return;
         }
+        settingsWindow = new SettingsWindow(this);
+        if (owner is { IsVisible: true }) settingsWindow.Owner = owner;
+        else settingsWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        settingsWindow.Closed += (_, _) => settingsWindow = null;
+        settingsWindow.Show();
     }
 
-    private void ApplySettings()
+    public void ConfigureWheel() => wheel?.Configure(Settings.WheelRadius, Settings.MotionMs);
+
+    /// <summary>Opens the wheel at the cursor with a sample file, so size and speed can be felt.</summary>
+    public void PreviewWheel() => wheel?.OpenPreview();
+
+    public void ApplySettings()
     {
-        if (Settings.WheelEnabled) dragWatcher?.Start();
-        else dragWatcher?.Stop();
+        if (dragWatcher is not null)
+        {
+            dragWatcher.TapShift = Settings.WheelEnabled;
+            dragWatcher.HoldShift = Settings.ShiftDragEnabled;
+            if (Settings.WheelEnabled || Settings.ShiftDragEnabled) dragWatcher.Start();
+            else dragWatcher.Stop();
+        }
 
         hotkey ??= new Hotkey();
         hotkey.Pressed -= OnHotkey;
@@ -191,6 +243,7 @@ public partial class App : Application
             hotkey.Register();
         }
         else hotkey.Unregister();
+        Jobs.ApplySettings();
     }
 
     private void OnHotkey()
