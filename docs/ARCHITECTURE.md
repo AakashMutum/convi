@@ -68,7 +68,7 @@ sequenceDiagram
 
 Choices that keep this fast and safe:
 
-* **The wheel is created at start-up** with a placeholder file and rendered once off screen, so the first real open only swaps the slices. Measured open time: median 14.8 ms, max 43.2 ms ([BENCHMARKS.md](BENCHMARKS.md)).
+* **The wheel is created at start-up** with a placeholder file and rendered once off screen, so the first real open only swaps the slices. Measured open time: median 15.4 ms, max 73.9 ms ([BENCHMARKS.md](BENCHMARKS.md)).
 * **The wheel never takes focus during a drag** (`WS_EX_NOACTIVATE`), so Explorer keeps the drag and the drop is a normal OLE drop. Releasing outside the wheel, or Escape, cancels with no side effects.
 * **Shift is polled only while the drag image is visible.** No low-level keyboard or mouse hook is installed.
 * **Each way in is its own switch.** "Drag, then tap Shift" and "Hold Shift, then drag" are two flags on the same watcher; the watcher stops listening for drag images only when both are off. The hotkey and the right-click entry are switched separately.

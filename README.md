@@ -40,14 +40,14 @@ Everything is included (the .NET runtime and FFmpeg), so there is nothing else t
 
 | Strongest evidence | Result | Source |
 |---|---|---|
-| 12 photos (12 MP JPEG) to AVIF | **2.53 s** for all 12, 41.7 MB to 1.7 MB | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
-| 12 photos (12 MP JPEG) to WebP | **2.90 s** for all 12, 41.7 MB to 4.3 MB | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
-| Wheel open, pre-warmed, to first rendered frame | median **14.8 ms**, under one frame at 60 Hz | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
+| 12 photos (12 MP JPEG) to AVIF | **2.42 s** for all 12, 41.7 MB to 1.7 MB | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
+| 12 photos (12 MP JPEG) to WebP | **3.12 s** for all 12, 41.7 MB to 4.3 MB | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
+| Wheel open, pre-warmed, to first rendered frame | median **15.4 ms**, under one frame at 60 Hz | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
 | Every colour scheme, light and dark, and 216 generated accent colours | body text at least **7:1**, every other label at least **4.5:1** (WCAG AA) | [`ThemeTests.cs`](tests/Convi.Tests/ThemeTests.cs) |
 | Right-click entry | built, loaded the way Explorer loads it, checked for title, icon, on and off, files only and the exact command it runs, then registered and removed, in [CI](https://github.com/AakashMutum/convi/actions/workflows/ci.yml) | [`Test-ConviMenu.ps1`](native/ConviMenu/Test-ConviMenu.ps1) |
 | Automated tests | **84 of 84** pass, with real conversions on generated files, including 11 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
 
-Conversion and wheel timings: Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
+Conversion and wheel timings: the v0.2.0 release build on an Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
 
 ## Four ways in
 
