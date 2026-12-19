@@ -27,7 +27,7 @@
   <img src="docs/screenshots/wheel.gif" alt="The wheel opens, the pointer moves over PNG and WebP, Shift switches to Tools and then Actions" width="360">
 </p>
 
-Version 0.2.0, last updated 2026-12-19. Windows 10 and 11, 64-bit.
+Version 0.3.0, last updated 2026-12-19. Windows 10 and 11, 64-bit.
 
 ### [Download convi for Windows](https://github.com/AakashMutum/convi/releases/latest/download/convi-setup.exe)
 
@@ -45,7 +45,9 @@ Everything is included (the .NET runtime and FFmpeg), so there is nothing else t
 | Wheel open, pre-warmed, to first rendered frame | median **15.4 ms**, under one frame at 60 Hz | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
 | Every colour scheme, light and dark, and 216 generated accent colours | body text at least **7:1**, every other label at least **4.5:1** (WCAG AA) | [`ThemeTests.cs`](tests/Convi.Tests/ThemeTests.cs) |
 | Right-click entry | built, loaded the way Explorer loads it, checked for title, icon, on and off, files only and the exact command it runs, then registered and removed, in [CI](https://github.com/AakashMutum/convi/actions/workflows/ci.yml) | [`Test-ConviMenu.ps1`](native/ConviMenu/Test-ConviMenu.ps1) |
-| Automated tests | **84 of 84** pass, with real conversions on generated files, including 11 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
+| Merge screen, end to end | a Markdown file, a photo and a 3-page PDF dropped together, merged from the screen into **one 5-page PDF** | `convi --render-docs`, [`DocsRenderer.cs`](src/Convi.App/Services/DocsRenderer.cs) |
+| PDF tools | merge in any order with rotation, compress (photo PDFs to **under 60%** of their size, never bigger), AES-256 password, unlock, watermark, page numbers, save pictures: each checked on real files | [`PdfToolTests.cs`](tests/Convi.Tests/PdfToolTests.cs) |
+| Automated tests | **96 of 96** pass, with real conversions on generated files, including 11 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
 
 Conversion and wheel timings: the v0.2.0 release build on an Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
 
@@ -77,9 +79,45 @@ After each batch a small card shows the size before and after, with Open, Show i
 
 ![Result card: Done, 3 files, 11 MB to 2.8 MB, 74% smaller, with Open folder, Show in folder and Undo](docs/screenshots/toast-dark.png)
 
+## Merge and organize PDFs
+
+Select PDFs, photos, Word, Excel, PowerPoint or Markdown files in any mix and pick **Merge**. A screen opens with a preview of every file. Drag the cards into the order you want, rotate or remove them, add more files or sort A to Z, name the result, and press **Merge into one PDF**. Office and Markdown files are turned into PDF on the way, so a report, its spreadsheet and a few scanned receipts become one document.
+
+Switch to **Pages** to work page by page across all the files: move single pages, rotate a sideways scan, drop a blank page, or select some pages (click, Ctrl+A) and **Save selected pages** as their own PDF. Picking **Organize** on one PDF opens the same screen on its pages.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/merge-files.png" alt="Merge screen, Files view: project notes.md, beach sunset.jpg and scans.pdf as numbered cards" width="420"></td>
+    <td><img src="docs/screenshots/merge-pages.png" alt="Merge screen, Pages view: five page cards, two selected" width="420"></td>
+  </tr>
+  <tr>
+    <td align="center">Files: drag whole files into order</td>
+    <td align="center">Pages: every page, two selected</td>
+  </tr>
+</table>
+
+The other PDF tools sit with the image and video tools, on the wheel, in the window and on the command line:
+
+| Tool | What it does |
+|---|---|
+| Compress | Re-encodes the pictures inside a PDF as JPEG, at most 2000 px on the long side. Text and drawings are untouched. The original is kept if the result would not be smaller |
+| Split | One PDF per page |
+| Rotate | Every page a quarter turn |
+| Protect | Asks for a password twice and encrypts with AES-256. convi does not store it |
+| Unlock | Asks for the password and saves a copy that opens without one |
+| Watermark | Stamps your text (CONFIDENTIAL by default) softly across every page |
+| Numbers | Page numbers, "1 / 12", at the bottom of every page |
+| Images | Saves the photos inside a PDF as JPG or PNG files, without re-encoding JPEGs |
+
+Everything happens on your PC in convi's worker processes. No file is uploaded anywhere.
+
+<p align="center">
+  <img src="docs/screenshots/prompt-protect.png" alt="Protect with a password: password typed twice" width="380">
+</p>
+
 ## Make it yours
 
-Seven colour schemes, plus two that follow your desktop: **Windows accent** takes the accent colour from Windows settings, and **Wallpaper** picks the most characteristic colour of your wallpaper. Both update by themselves when you change them in Windows. Light, Dark or System mode applies to all of them, and on Windows 11 the window can let your wallpaper softly tint it (Mica), while cards stay nearly solid so text keeps its contrast.
+Seven colour schemes, plus two that follow your desktop: **Windows accent** takes the accent colour from Windows settings, and **Wallpaper** picks the most characteristic colour of your wallpaper. Both update by themselves when you change them in Windows. The convi logo in the window, on the result card, in the taskbar and in the tray takes the colours of the scheme too. Light, Dark or System mode applies to all of them, and on Windows 11 the window can let your wallpaper softly tint it (Mica), while cards stay nearly solid so text keeps its contrast.
 
 ![Four colour schemes: Ocean light, Plum dark, Ember light, Forest dark](docs/screenshots/themes.png)
 
@@ -102,7 +140,7 @@ Settings are stored in `%APPDATA%\convi\settings.json`. A broken or hand-edited 
 | MP4, MKV, WebM, MOV, AVI, WMV, FLV, TS | MP4 (H.264), MP4 (HEVC), WebM (AV1 or VP9), MKV, MOV, GIF, and MP3, M4A, WAV, FLAC, Opus, OGG audio | FFmpeg (LGPL build) |
 | MP3, M4A, WAV, FLAC, OGG, Opus, WMA | MP3, M4A, WAV, FLAC, Opus, OGG | FFmpeg |
 
-**Tools:** compress images under 1 MB or 500 KB, resize to 50% or to fit 1920 px, rotate, strip EXIF and GPS data, all images into one PDF, merge, split and rotate PDFs, compress video under 25 MB or 10 MB, scale video to 720p, mute video, normalize audio loudness.
+**Tools:** compress images under 1 MB or 500 KB, resize to 50% or to fit 1920 px, rotate, strip EXIF and GPS data, merge any mix of PDFs, images and documents into one PDF, the PDF tools above, compress video under 25 MB or 10 MB, scale video to 720p, mute video, normalize audio loudness.
 
 **Actions:** copy paths, copy names, zip everything together.
 
@@ -131,9 +169,11 @@ convi convert --to webp "D:\photos\*.jpg"
 convi convert --to tool.compress-1mb --out D:\small scan1.jpg scan2.jpg
 convi convert --to mp3 talk.mp4
 convi convert --list photo.heic
+convi convert --to tool.merge --name "trip" notes.md receipt.jpg tickets.pdf
+convi convert --to tool.pdf-protect --password "correct horse" contract.pdf
 ```
 
-`--to` takes a format (`webp`, `pdf`, `mp4`) or a target id from `--list`. Other options: `--out <folder>`, `--quality <40-100>`, `--no-gpu`. Exit code 0 means every file converted. The command line uses the same worker processes as the app.
+`--to` takes a format (`webp`, `pdf`, `mp4`) or a target id from `--list`. Other options: `--out <folder>`, `--quality <40-100>`, `--no-gpu`, and for the PDF tools `--password`, `--text` (watermark) and `--name` (merged file). On the command line, files are merged in the order given. Exit code 0 means every file converted. The command line uses the same worker processes as the app.
 
 ## Architecture
 

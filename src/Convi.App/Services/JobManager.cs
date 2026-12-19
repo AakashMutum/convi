@@ -115,7 +115,7 @@ public sealed class JobManager : IDisposable
     public void ApplySettings() => pool.Resize(settings().EffectiveParallel);
 
     /// <summary>Runs <paramref name="target"/> on <paramref name="files"/>. Returns the batch, or null when nothing fits.</summary>
-    public Batch? Run(Target target, IReadOnlyList<string> files)
+    public Batch? Run(Target target, IReadOnlyList<string> files, Dictionary<string, string>? parameters = null)
     {
         if (target.Engine == EngineKind.Action && target.Id is "act.copy-path" or "act.copy-name")
         {
@@ -128,7 +128,7 @@ public sealed class JobManager : IDisposable
         }
 
         var s = settings();
-        var requests = JobPlanner.Plan(target, files, s.OutputFolder, s.ToJobOptions(FfmpegLocator.Find()));
+        var requests = JobPlanner.Plan(target, files, s.OutputFolder, s.ToJobOptions(FfmpegLocator.Find()), parameters);
         if (requests.Count == 0) return null;
 
         var batch = new Batch { Target = target };
@@ -188,6 +188,23 @@ public sealed class JobManager : IDisposable
                 break;
         }
         item.Batch.RaiseChanged();
+    }
+
+    /// <summary>Runs a job that is not shown in the activity list (page previews for the merge screen).</summary>
+    public Task<WorkerMessage> RunQuietAsync(string targetId, string input, string outputFolder, CancellationToken ct = default)
+    {
+        var request = new JobRequest
+        {
+            Id = Guid.NewGuid().ToString("N")[..12],
+            TargetId = targetId,
+            Inputs = [input],
+            OutputFolder = outputFolder,
+            Options = settings().ToJobOptions(FfmpegLocator.Find()),
+        };
+        var tcs = new TaskCompletionSource<WorkerMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ct.Register(() => pool.Cancel(request.Id));
+        pool.Submit(request, msg => { if (msg.Type == "done") tcs.TrySetResult(msg); });
+        return tcs.Task;
     }
 
     public void Cancel(Batch batch)

@@ -49,6 +49,7 @@ public static class ThemeService
         var resources = Brushes(Seed, IsDark, Glass);
         if (dicts.Count > 0) dicts[0] = resources;
         else dicts.Add(resources);
+        Logo = Views.LogoMark.Drawing((Brush)resources["ButtonFill"], (Brush)resources["ButtonText"]);
 
         foreach (Window w in Application.Current.Windows) StyleTitleBar(w);
         Changed?.Invoke();
@@ -169,8 +170,12 @@ public static class ThemeService
     }
 
     /// <summary>Dark or light caption; Mica backdrop when glass is on, else a caption tinted like the window.</summary>
+    /// <summary>The convi mark in the current colours, used as every window's icon.</summary>
+    public static ImageSource? Logo { get; private set; }
+
     public static void StyleTitleBar(Window window)
     {
+        if (Logo is not null && !window.AllowsTransparency) window.Icon = Logo;
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero || window.AllowsTransparency) return;
         var dark = IsDark ? 1 : 0;

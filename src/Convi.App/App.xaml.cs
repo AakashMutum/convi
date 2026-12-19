@@ -180,8 +180,29 @@ public partial class App : Application
 
     public void Run(Target target, IReadOnlyList<string> files)
     {
+        switch (target.Prompt)
+        {
+            case TargetPrompt.Studio:
+                ShowStudio(files);
+                return;
+            case TargetPrompt.None:
+                break;
+            default:
+                var answer = PromptWindow.Ask(target, files, main is { IsVisible: true } ? main : null);
+                if (answer is null) return;
+                if (Jobs.Run(target, files, answer) is null) ShowMain(files);
+                return;
+        }
         var batch = Jobs.Run(target, files);
         if (batch is null) ShowMain(files);
+    }
+
+    /// <summary>Opens the merge and organize screen with these files.</summary>
+    public void ShowStudio(IReadOnlyList<string> files)
+    {
+        var studio = new StudioWindow(this, files);
+        studio.Show();
+        studio.Activate();
     }
 
     public bool IsAvailable(Target t)
@@ -257,12 +278,19 @@ public partial class App : Application
 
     private void CreateTray()
     {
-        using var iconStream = GetResourceStream(new Uri("pack://application:,,,/Assets/convi.ico"))!.Stream;
         tray = new WinForms.NotifyIcon
         {
-            Icon = new System.Drawing.Icon(iconStream, WinForms.SystemInformation.SmallIconSize),
+            Icon = TrayIcon(),
             Text = "convi: drag files and tap Shift",
             Visible = true,
+        };
+        // The tray icon follows the colour scheme like the windows do.
+        ThemeService.Changed += () =>
+        {
+            if (tray is null) return;
+            var old = tray.Icon;
+            tray.Icon = TrayIcon();
+            if (old is not null) { Native.DestroyIcon(old.Handle); old.Dispose(); }
         };
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("Open convi", null, (_, _) => ShowMain());
@@ -271,6 +299,20 @@ public partial class App : Application
         menu.Items.Add("Quit convi", null, (_, _) => Quit());
         tray.ContextMenuStrip = menu;
         tray.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) ShowMain(); };
+    }
+
+    private static System.Drawing.Icon TrayIcon()
+    {
+        var size = Math.Max(16, WinForms.SystemInformation.SmallIconSize.Width) * 2;
+        var res = Current.Resources;
+        var bmp = Views.LogoMark.Render((System.Windows.Media.Brush)res["ButtonFill"], (System.Windows.Media.Brush)res["ButtonText"], size);
+        var pixels = new byte[size * size * 4];
+        bmp.CopyPixels(pixels, size * 4, 0);
+        using var bitmap = new System.Drawing.Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        var data = bitmap.LockBits(new System.Drawing.Rectangle(0, 0, size, size), System.Drawing.Imaging.ImageLockMode.WriteOnly, bitmap.PixelFormat);
+        System.Runtime.InteropServices.Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
+        bitmap.UnlockBits(data);
+        return System.Drawing.Icon.FromHandle(bitmap.GetHicon());
     }
 
     public void Quit()

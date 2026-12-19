@@ -87,6 +87,7 @@ public static class DocsRenderer
             await RenderThemes(main, photos, folder);
             await RenderWheelGif(app, photos, folder);
             await RenderBanner(app, photos, folder);
+            await RenderStudio(app, photos, samples, folder);
             ThemeService.Apply(ThemeChoice.Light, Palettes.DefaultId, glass: false);
 
             Console.WriteLine("Rendered screenshots to " + folder);
@@ -253,6 +254,53 @@ public static class DocsRenderer
         await Settle();
         Write(W, H, bmp => bmp.Render(root), Path.Combine(folder, "banner.png"));
         wheel.Close();
+    }
+
+    /// <summary>The merge screen with a Markdown file, a photo and a 3-page PDF, in both views, then a real merge.</summary>
+    private static async Task RenderStudio(App app, List<string> photos, string samples, string folder)
+    {
+        ThemeService.Apply(ThemeChoice.Light, Palettes.DefaultId, glass: false);
+        var notes = Path.Combine(samples, "project notes.md");
+        File.WriteAllText(notes, "# Project notes\n\nMerged by convi with a scanned receipt and two photos.\n\n| Item | Cost |\n|---|---|\n| Train | 420 |\n| Hotel | 2,800 |\n");
+        var scans = app.Jobs.Run(TargetCatalog.Get("tool.images-pdf"), photos)!;
+        while (!scans.IsFinished) await Task.Delay(50);
+        var scanPdf = scans.Outputs.Single();
+        var renamed = Path.Combine(samples, "scans.pdf");
+        File.Move(scanPdf, renamed, overwrite: true);
+        app.Toast.Hide();
+
+        var studio = new StudioWindow(app, [notes, photos[0], renamed]) { Left = -20000, Top = 0, Width = 1040, Height = 640 };
+        studio.Show();
+        await studio.WhenReadAsync();
+        await Settle();
+        Save(studio, Path.Combine(folder, "merge-files.png"));
+
+        studio.ShowPages(true);
+        await studio.WhenReadAsync();
+        foreach (var c in studio.Showcase.Skip(2).Take(2)) c.IsSelected = true;
+        await Settle();
+        Save(studio, Path.Combine(folder, "merge-pages.png"));
+        foreach (var c in studio.Showcase) c.IsSelected = false;
+
+        // A real merge from the screen: 1 Markdown page, 1 photo, 3 PDF pages.
+        var batch = studio.MergeForDocs();
+        var check = Path.Combine(folder, "merge-check.txt");
+        if (batch is null) { File.WriteAllText(check, "merge did not start"); return; }
+        while (!batch.IsFinished) await Task.Delay(50);
+        var output = batch.Outputs.FirstOrDefault();
+        var pages = output is null ? 0 : PdfSharp.Pdf.IO.PdfReader.Open(output, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import).PageCount;
+        foreach (var (id, file) in new[] { ("tool.pdf-protect", "prompt-protect.png"), ("tool.pdf-watermark", "prompt-watermark.png") })
+        {
+            var prompt = PromptWindow.ForDocs(TargetCatalog.Get(id), 1);
+            prompt.Left = -20000;
+            prompt.Top = 0;
+            prompt.Show();
+            await Settle();
+            Save(prompt, Path.Combine(folder, file));
+            prompt.Close();
+        }
+        File.WriteAllText(check, $"output: {output}\npages: {pages}\nfailed: {batch.Failed}\n{string.Join("\n", batch.Jobs.Select(j => j.Error))}");
+        app.Toast.Hide();
     }
 
     private static async Task Settle()

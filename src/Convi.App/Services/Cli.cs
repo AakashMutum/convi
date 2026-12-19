@@ -19,6 +19,9 @@ public static class Cli
           --out <folder>  Write results here instead of next to each file
           --quality <n>   JPEG, WebP and AVIF quality, 40 to 100 (default 85)
           --no-gpu        Encode video on the CPU only
+          --password <x>  For tool.pdf-protect and tool.pdf-unlock
+          --text <x>      Watermark text for tool.pdf-watermark (default CONFIDENTIAL)
+          --name <x>      File name for tool.merge, without .pdf
           --list          Show what convi can do with the given files
 
         Files may use wildcards, for example "D:\photos\*.heic".
@@ -47,6 +50,7 @@ public static class Cli
         var gpu = true;
         var list = false;
         var patterns = new List<string>();
+        var parameters = new Dictionary<string, string>();
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -55,6 +59,9 @@ public static class Cli
                 case "--out" when i + 1 < args.Length: outDir = Path.GetFullPath(args[++i]); break;
                 case "--quality" when i + 1 < args.Length: quality = Math.Clamp(int.Parse(args[++i]), 40, 100); break;
                 case "--no-gpu": gpu = false; break;
+                case "--password" when i + 1 < args.Length: parameters["password"] = args[++i]; break;
+                case "--text" when i + 1 < args.Length: parameters["text"] = args[++i]; break;
+                case "--name" when i + 1 < args.Length: parameters["name"] = args[++i]; break;
                 case "--list": list = true; break;
                 case "-h" or "--help": Console.WriteLine(Usage); return 0;
                 default: patterns.Add(args[i]); break;
@@ -77,7 +84,9 @@ public static class Cli
         var target = Resolve(to, files) ?? throw new ArgumentException($"Cannot convert these files with '{to}'. Try: convi convert --list <files>");
         if (outDir is not null) Directory.CreateDirectory(outDir);
         var options = new JobOptions { Quality = quality, UseGpu = gpu, FfmpegPath = FfmpegLocator.Find() };
-        var jobs = JobPlanner.Plan(target, files, outDir ?? "", options);
+        if (target.Prompt is TargetPrompt.NewPassword or TargetPrompt.Password && !parameters.ContainsKey("password"))
+            throw new ArgumentException($"{target.Label} needs --password.");
+        var jobs = JobPlanner.Plan(target, files, outDir ?? "", options, parameters.Count > 0 ? parameters : null);
         if (jobs.Count == 0) throw new ArgumentException($"{target.Label} does not apply to these files.");
 
         Console.WriteLine($"convi: {jobs.Count} job(s), {target.Description}");

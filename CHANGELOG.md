@@ -6,6 +6,20 @@ All notable changes to convi are listed here. Versions follow [Semantic Versioni
 
 Nothing yet.
 
+## 0.3.0 (2026-12-19)
+
+### Added
+
+* Merge screen: drop PDFs, images, Word, Excel, PowerPoint and Markdown files together, see a preview of each, drag them into order, rotate, remove, add or sort A to Z, name the result and merge into one PDF. Office and Markdown files are converted on the way.
+* Pages view on the same screen: move, rotate and remove single pages across all files, select pages and save only those. Organize opens it for one PDF.
+* PDF tools: compress (re-encodes pictures, keeps the original if nothing is gained), protect with an AES-256 password, unlock, watermark, page numbers and save pictures.
+* Command line options `--password`, `--text` and `--name` for the PDF tools.
+
+### Changed
+
+* The convi logo is drawn in the active colour scheme, in the window header, on the result card, as the window icon and in the tray, and changes with the scheme and mode.
+* "Images to PDF" and "Merge PDFs" are now one Merge tool that takes any mix of files.
+
 ## 0.2.0 (2026-12-19)
 
 ### Added

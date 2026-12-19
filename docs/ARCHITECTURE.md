@@ -174,6 +174,26 @@ Where the package cannot be used (Windows 10, a source build without the DLL, or
 
 Start with Windows is `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\convi`. It and the right-click entry are off until the user turns them on in Settings or in the installer, and the uninstaller removes both.
 
+## Merge screen
+
+```mermaid
+flowchart LR
+    S[Files picked with Merge or Organize] --> St[StudioWindow]
+    St -->|internal.pages, one quiet job per file| Wk[Worker]
+    Wk -->|Office or Markdown| Pdf[PDF in a scratch folder]
+    Wk -->|220 px previews| Th[PNG per page]
+    Th --> St
+    St -->|order, rotation, removals| Plan["plan: list of (file, page, rotation)"]
+    Plan -->|tool.merge with plan and name| Wk2[Worker]
+    Wk2 -->|PDFsharp import, one pass| Out[(One PDF next to the first file)]
+```
+
+* **The page list is the truth.** The screen keeps a flat list of pages; the Files view only groups neighbouring pages of the same file into one card, so switching views never loses an order or a rotation.
+* **Files never open in the app.** Previews and conversions run in workers like every other job, so a damaged PDF can only fail its own card. Preview jobs are not shown in the activity list.
+* **One pass.** The worker opens each source once, imports only the pages in the plan, applies rotation through the page's `/Rotate` entry (no re-rendering), and compresses content streams.
+* **Scratch.** Previews and converted documents live in `%TEMP%\convi-studio\<id>` and are deleted when the screen closes, or after the merge that still needs them finishes.
+* **Passwords** for Protect and Unlock are asked for in the app, sent to the worker inside the job request, and never written to disk or to settings.
+
 ## Themes
 
 Colours are computed, not hand-picked per theme. [`Palettes.cs`](../src/Convi.Core/Palettes.cs) turns a seed (an accent and a light and dark background) into every brush the app uses, and pushes each text colour towards black or white until it reaches its contrast target against every background it sits on: 12:1 for body text, 4.6:1 for accent text, secondary text and button labels. The tests check all seven schemes in both modes and 216 generated accents.
@@ -183,7 +203,7 @@ Colours are computed, not hand-picked per theme. [`Palettes.cs`](../src/Convi.Co
 * Both are re-read when Windows reports a colour or wallpaper change (debounced 250 ms). The wallpaper colour is cached until then.
 * **Glass** is the Windows 11 Mica backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`, build 22621 and later) under a window background at 66% (light) or 74% (dark) opacity. Cards stay at 88% and floating panels at 92%, so text contrast barely moves.
 
-All brushes are frozen, and a theme change swaps one resource dictionary, so every open window updates at once. Settings applies each change immediately and saves 400 ms after the last one.
+All brushes are frozen, and a theme change swaps one resource dictionary, so every open window updates at once. The logo is a vector (`LogoMark`) filled with the button colours, so it changes with the scheme; window icons and the tray icon are redrawn from the same shapes on every change. Settings applies each change immediately and saves 400 ms after the last one.
 
 ## Settings
 

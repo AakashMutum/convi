@@ -18,6 +18,20 @@ public enum EngineKind
     Action,
 }
 
+/// <summary>What convi asks before it runs a target.</summary>
+public enum TargetPrompt
+{
+    None,
+    /// <summary>The merge and organize screen: order, rotate and remove pages first.</summary>
+    Studio,
+    /// <summary>A new password, typed twice.</summary>
+    NewPassword,
+    /// <summary>The file's current password.</summary>
+    Password,
+    /// <summary>A line of text, such as a watermark.</summary>
+    Text,
+}
+
 /// <summary>
 /// One thing convi can do with a set of files: a conversion, a tool or an action.
 /// </summary>
@@ -26,6 +40,10 @@ public enum EngineKind
 /// <param name="Description">One line shown in the main window and tooltips.</param>
 /// <param name="OutputExtension">Extension of the result, or null when the result keeps the input's extension.</param>
 /// <param name="Combines">True when all inputs produce a single output (merge, zip).</param>
+/// <param name="Prompt">What to ask before running.</param>
+/// <param name="MinFiles">Shown only for at least this many files.</param>
+/// <param name="MaxFiles">Shown only for at most this many files.</param>
+/// <param name="Hidden">Kept for the command line and internal use, never offered in the wheel or window.</param>
 public sealed record Target(
     string Id,
     string Label,
@@ -34,7 +52,11 @@ public sealed record Target(
     EngineKind Engine,
     FileKind[] Accepts,
     string? OutputExtension,
-    bool Combines = false)
+    bool Combines = false,
+    TargetPrompt Prompt = TargetPrompt.None,
+    int MinFiles = 1,
+    int MaxFiles = int.MaxValue,
+    bool Hidden = false)
 {
     public bool AcceptsKind(FileKind kind) => Accepts.Contains(kind);
 }
@@ -44,6 +66,8 @@ public static class TargetCatalog
     private static readonly FileKind[] Raster = [FileKind.Image, FileKind.Vector];
     private static readonly FileKind[] Img = [FileKind.Image];
     private static readonly FileKind[] Pdf = [FileKind.Pdf];
+    /// <summary>Everything that can become pages of a PDF.</summary>
+    private static readonly FileKind[] Pageable = [FileKind.Pdf, FileKind.Image, FileKind.Vector, FileKind.Document, FileKind.Markup];
     private static readonly FileKind[] Vid = [FileKind.Video];
     private static readonly FileKind[] AudioIn = [FileKind.Video, FileKind.Audio];
     private static readonly FileKind[] Aud = [FileKind.Audio];
@@ -98,10 +122,19 @@ public static class TargetCatalog
         new("tool.resize-1920", "1920 px", "Fit inside 1920 px", TargetMode.Tools, EngineKind.Image, Img, null),
         new("tool.rotate-90", "Rotate", "Rotate 90 degrees clockwise", TargetMode.Tools, EngineKind.Image, Img, null),
         new("tool.strip", "Strip", "Remove EXIF and GPS data", TargetMode.Tools, EngineKind.Image, Img, null),
-        new("tool.images-pdf", "1 PDF", "All images into one PDF", TargetMode.Tools, EngineKind.Pdf, Raster, ".pdf", Combines: true),
-        new("tool.pdf-merge", "Merge", "Merge into one PDF", TargetMode.Tools, EngineKind.Pdf, Pdf, ".pdf", Combines: true),
+        new("tool.merge", "Merge", "Put files in order and merge into one PDF", TargetMode.Tools, EngineKind.Pdf, Pageable, ".pdf", Combines: true, Prompt: TargetPrompt.Studio, MinFiles: 2),
+        new("tool.pdf-organize", "Organize", "Reorder, rotate, delete or pick out pages", TargetMode.Tools, EngineKind.Pdf, Pdf, ".pdf", Combines: true, Prompt: TargetPrompt.Studio, MaxFiles: 1),
+        new("tool.pdf-compress", "Compress", "Smaller PDF, same pages", TargetMode.Tools, EngineKind.Pdf, Pdf, null),
         new("tool.pdf-split", "Split", "One PDF per page", TargetMode.Tools, EngineKind.Pdf, Pdf, ".pdf"),
         new("tool.pdf-rotate", "Rotate", "Rotate every page 90 degrees", TargetMode.Tools, EngineKind.Pdf, Pdf, ".pdf"),
+        new("tool.pdf-protect", "Protect", "Lock with a password (AES-256)", TargetMode.Tools, EngineKind.Pdf, Pdf, null, Prompt: TargetPrompt.NewPassword),
+        new("tool.pdf-unlock", "Unlock", "Remove the password", TargetMode.Tools, EngineKind.Pdf, Pdf, null, Prompt: TargetPrompt.Password),
+        new("tool.pdf-watermark", "Watermark", "Stamp text across every page", TargetMode.Tools, EngineKind.Pdf, Pdf, null, Prompt: TargetPrompt.Text),
+        new("tool.pdf-numbers", "Numbers", "Add page numbers", TargetMode.Tools, EngineKind.Pdf, Pdf, null),
+        new("tool.pdf-images", "Images", "Save the pictures inside", TargetMode.Tools, EngineKind.Pdf, Pdf, null),
+        new("tool.images-pdf", "1 PDF", "All images into one PDF", TargetMode.Tools, EngineKind.Pdf, Raster, ".pdf", Combines: true, Hidden: true),
+        new("tool.pdf-merge", "Merge", "Merge PDFs into one, in the given order", TargetMode.Tools, EngineKind.Pdf, Pdf, ".pdf", Combines: true, Hidden: true),
+        new("internal.pages", "Pages", "Page previews for the merge screen", TargetMode.Tools, EngineKind.Pdf, Pageable, null, Hidden: true),
         new("tool.video-25mb", "< 25 MB", "Compress to under 25 MB", TargetMode.Tools, EngineKind.Media, Vid, ".mp4"),
         new("tool.video-10mb", "< 10 MB", "Compress to under 10 MB", TargetMode.Tools, EngineKind.Media, Vid, ".mp4"),
         new("tool.video-720p", "720p", "Scale down to 720p", TargetMode.Tools, EngineKind.Media, Vid, ".mp4"),
@@ -132,7 +165,8 @@ public static class TargetCatalog
         var kinds = formats.Select(f => f?.Kind ?? FileKind.Unknown).ToHashSet();
 
         return All
-            .Where(t => t.Mode == mode)
+            .Where(t => t.Mode == mode && !t.Hidden)
+            .Where(t => paths.Count >= t.MinFiles && paths.Count <= t.MaxFiles)
             .Where(t => kinds.All(t.AcceptsKind))
             .Where(t => !IsNoOp(t, formats))
             .Where(t => isAvailable?.Invoke(t) ?? true)

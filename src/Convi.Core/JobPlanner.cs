@@ -7,7 +7,8 @@ public static class JobPlanner
     /// the target combines its inputs. Inputs that the target cannot take are
     /// left out.
     /// </summary>
-    public static IReadOnlyList<JobRequest> Plan(Target target, IEnumerable<string> inputs, string outputFolder, JobOptions options)
+    public static IReadOnlyList<JobRequest> Plan(Target target, IEnumerable<string> inputs, string outputFolder, JobOptions options,
+        Dictionary<string, string>? parameters = null)
     {
         var files = inputs
             .Where(p => target.AcceptsKind(Formats.KindOf(p)))
@@ -16,17 +17,18 @@ public static class JobPlanner
         if (files.Length == 0) return [];
 
         if (target.Combines)
-            return [Make(target, files, outputFolder, options)];
+            return [Make(target, files, outputFolder, options, parameters)];
 
-        return files.Select(f => Make(target, [f], outputFolder, options)).ToList();
+        return files.Select(f => Make(target, [f], outputFolder, options, parameters)).ToList();
     }
 
-    private static JobRequest Make(Target t, string[] files, string folder, JobOptions o) => new()
+    private static JobRequest Make(Target t, string[] files, string folder, JobOptions o, Dictionary<string, string>? p) => new()
     {
         Id = Guid.NewGuid().ToString("N")[..12],
         TargetId = t.Id,
         Inputs = files,
         OutputFolder = folder,
         Options = o,
+        Parameters = p,
     };
 }

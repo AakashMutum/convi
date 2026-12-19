@@ -15,7 +15,18 @@ public sealed record JobRequest
     /// <summary>Folder for results. Empty means next to the first input.</summary>
     public string OutputFolder { get; init; } = "";
     public JobOptions Options { get; init; } = new();
+    /// <summary>Answers to the target's prompt and other per-job values, for example "password" or "plan".</summary>
+    public Dictionary<string, string>? Parameters { get; init; }
+
+    public string? Param(string key) => Parameters is not null && Parameters.TryGetValue(key, out var v) ? v : null;
 }
+
+/// <summary>
+/// One page of a merge: a page of a PDF, or a whole image (Page = -1), with an
+/// extra clockwise rotation in degrees. The merge screen sends a list of these
+/// as the "plan" parameter, in the order the pages should appear.
+/// </summary>
+public sealed record PagePlan(string Path, int Page, int Rotate = 0);
 
 public sealed record JobOptions
 {

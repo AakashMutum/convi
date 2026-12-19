@@ -22,6 +22,16 @@ public static class OutputPaths
     }
 
     /// <summary>Output path for one input converted to <paramref name="extension"/>.</summary>
+    /// <summary>A file name typed by a person, made safe: no path, no characters Windows refuses.</summary>
+    public static string Clean(string name)
+    {
+        name = Path.GetFileName(name.Trim());
+        if (name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+        var bad = Path.GetInvalidFileNameChars();
+        var clean = new string(name.Select(c => bad.Contains(c) ? '_' : c).ToArray()).Trim(' ', '.');
+        return clean.Length == 0 ? "merged" : clean;
+    }
+
     public static string ForInput(string input, string extension, string? outputFolder = null, string? suffix = null)
     {
         var folder = string.IsNullOrEmpty(outputFolder) ? Path.GetDirectoryName(Path.GetFullPath(input))! : outputFolder;
