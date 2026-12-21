@@ -105,6 +105,24 @@ public class MediaEngineTests : IDisposable
     }
 
     [Fact]
+    public void Mkv_with_cover_and_subtitles_becomes_a_gif()
+    {
+        if (Ffmpeg is null) return;
+        var cover = Path.Combine(dir, "cover.png");
+        Ffmpeg_($"-f lavfi -i color=red:s=1600x1600:d=1 -frames:v 1 \"{cover}\"");
+        var srt = Path.Combine(dir, "s.srt");
+        File.WriteAllText(srt, "1\n00:00:00,500 --> 00:00:03,000\nHello\n");
+        var mkv = Path.Combine(dir, "film.mkv");
+        Ffmpeg_($"-f lavfi -i testsrc2=s=640x360:r=24:d=4 -i \"{srt}\" -map 0 -map 1 -c:v mpeg4 -q:v 4 -c:s ass " +
+                $"-attach \"{cover}\" -metadata:s:t:0 mimetype=image/png -metadata:s:t:0 filename=cover.png \"{mkv}\"");
+        Assert.True(File.Exists(mkv), "could not make the test MKV");
+
+        var gif = Assert.Single(Run("vid.gif", mkv).Outputs);
+        Assert.Equal("GIF89a", File.ReadAllText(gif)[..6]);
+        Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "convi-palette-*.png"));
+    }
+
+    [Fact]
     public void Lists_working_encoders()
     {
         if (Ffmpeg is null) return;

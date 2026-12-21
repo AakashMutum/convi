@@ -6,6 +6,12 @@ All notable changes to convi are listed here. Versions follow [Semantic Versioni
 
 Nothing yet.
 
+## 0.3.2 (2026-12-21)
+
+### Fixed
+
+* Long videos to GIF failed with "Nothing was written into output file". FFmpeg held every frame in memory while it built the colour palette (6.5 GB for a 10 minute video). The palette is now made in a first pass, so memory stays under 100 MB, the GIF is the same, and it is faster.
+
 ## 0.3.1 (2026-12-21)
 
 ### Fixed

@@ -307,6 +307,15 @@ public class MediaPlanTests
         Assert.Contains("-map 0:V:0", args); // not the cover picture
     }
 
+    [Fact]
+    public void Gif_never_buffers_the_whole_video()
+    {
+        // split + palettegen + paletteuse in one command keeps every frame in memory until the end.
+        var plan = MediaEngine.BuildPlan(Job, TargetCatalog.Get("vid.gif"), Job.Inputs[0], MediaEngine.ParseInfo(Mkv), Encoders.Fixed("h264_mf"));
+        Assert.DoesNotContain(plan.Args, a => a.Contains("split") || a.Contains("palettegen"));
+        Assert.Contains(MediaEngine.GifPalette(), a => a.Contains("palettegen"));
+    }
+
     [Theory]
     [InlineData(29.97, "30000/1001")]
     [InlineData(59.94, "60000/1001")]

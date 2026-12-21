@@ -23,6 +23,20 @@ public sealed partial class MediaEngine : IEngine
         var plan = BuildPlan(job, target, input, info, encoders);
         var output = await Out.WriteAsync(plan.Output, async tmp =>
         {
+            if (target.Id == "vid.gif")
+            {
+                var palette = Path.Combine(Path.GetTempPath(), $"convi-palette-{Guid.NewGuid():N}.png");
+                try
+                {
+                    await Encode(ffmpeg, input, GifPalette(), palette, info.Duration, new Scaled(progress, 0, 0.4), ct, throwOnFail: true);
+                    await Encode(ffmpeg, input, ["-i", palette, .. plan.Args], tmp, info.Duration, new Scaled(progress, 0.4, 0.6), ct, throwOnFail: true);
+                }
+                finally
+                {
+                    try { File.Delete(palette); } catch (IOException) { }
+                }
+                return;
+            }
             var ok = await Encode(ffmpeg, input, plan.Args, tmp, info.Duration, progress, ct, throwOnFail: plan.Fallback is null);
             if (!ok && plan.Fallback is not null)
             {
@@ -73,11 +87,10 @@ public sealed partial class MediaEngine : IEngine
                     ([.. Map(info), .. Cfr(info), .. v, .. Aac(), .. NoTitle, "-movflags", "+faststart"], name));
             }
             case "vid.gif":
+                // Second pass; the palette from GifPalette() is the second input.
                 return new(Dest(".gif"),
                 [
-                    "-an", "-vf",
-                    "fps=12,scale='min(640,iw)':-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
-                    "-loop", "0",
+                    "-lavfi", $"[0:V:0]{GifFrames}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4", "-an", "-loop", "0",
                 ], "gif palette");
 
             case "aud.mp3" or "aud.m4a" or "aud.wav" or "aud.flac" or "aud.opus" or "aud.ogg":
@@ -123,6 +136,16 @@ public sealed partial class MediaEngine : IEngine
         }
     }
 
+    private const string GifFrames = "fps=12,scale='min(640,iw)':-2:flags=lanczos";
+
+    /// <summary>
+    /// First GIF pass: one palette for the whole video. Doing this in the same command as the GIF
+    /// (split, palettegen, paletteuse) makes FFmpeg hold every frame in memory until the end:
+    /// 6.5 GB for a 10 minute video, so long files failed with "Nothing was written".
+    /// </summary>
+    internal static string[] GifPalette() =>
+        ["-map", "0:V:0", "-an", "-vf", GifFrames + ",palettegen=stats_mode=diff", "-frames:v", "1", "-update", "1"];
+
     // 0:V skips cover art and thumbnails, which FFmpeg also lists as video streams.
     private static string[] Map(MediaInfo info) =>
         info.HasAudio ? ["-map", "0:V:0", "-map", "0:a:0?"] : ["-map", "0:V:0"];
@@ -154,6 +177,11 @@ public sealed partial class MediaEngine : IEngine
     };
 
     // ---------- running ----------
+
+    private sealed class Scaled(IProgress<double> inner, double start, double span) : IProgress<double>
+    {
+        public void Report(double value) => inner.Report(start + value * span);
+    }
 
     private static async Task<bool> Encode(string ffmpeg, string input, string[] args, string output, TimeSpan duration,
         IProgress<double> progress, CancellationToken ct, bool throwOnFail)
