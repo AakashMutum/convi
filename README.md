@@ -27,7 +27,7 @@
   <img src="docs/screenshots/wheel.gif" alt="The wheel opens, the pointer moves over PNG and WebP, Shift switches to Tools and then Actions" width="360">
 </p>
 
-Version 0.3.2, last updated 2026-12-21. Windows 10 and 11, 64-bit.
+Version 0.4.0, last updated 2026-12-21. Windows 10 and 11, 64-bit.
 
 ### [Download convi for Windows](https://github.com/AakashMutum/convi/releases/latest/download/convi-setup.exe)
 
@@ -47,7 +47,8 @@ Everything is included (the .NET runtime and FFmpeg), so there is nothing else t
 | Right-click entry | built, loaded the way Explorer loads it, checked for title, icon, on and off, files only and the exact command it runs, then registered and removed, in [CI](https://github.com/AakashMutum/convi/actions/workflows/ci.yml) | [`Test-ConviMenu.ps1`](native/ConviMenu/Test-ConviMenu.ps1) |
 | Merge screen, end to end | a Markdown file, a photo and a 3-page PDF dropped together, merged from the screen into **one 5-page PDF** | `convi --render-docs`, [`DocsRenderer.cs`](src/Convi.App/Services/DocsRenderer.cs) |
 | PDF tools | merge in any order with rotation, compress (photo PDFs to **under 60%** of their size, never bigger), AES-256 password, unlock, watermark, page numbers, save pictures: each checked on real files | [`PdfToolTests.cs`](tests/Convi.Tests/PdfToolTests.cs) |
-| Automated tests | **106 of 106** pass, with real conversions on generated files, including 13 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
+| PDF to Word, Excel and PowerPoint | headings, paragraphs, a ruled table cell for cell, real numbers in Excel and one editable slide per page, read back with the Open XML SDK; samples opened in Word, Excel and PowerPoint | [`PdfOfficeTests.cs`](tests/Convi.Tests/PdfOfficeTests.cs) |
+| Automated tests | **112 of 112** pass, with real conversions on generated files, including 13 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
 
 Conversion and wheel timings: the v0.2.0 release build on an Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
 
@@ -115,6 +116,24 @@ Everything happens on your PC in convi's worker processes. No file is uploaded a
   <img src="docs/screenshots/prompt-protect.png" alt="Protect with a password: password typed twice" width="380">
 </p>
 
+## PDF to Word, Excel and PowerPoint
+
+Pick **Word**, **Excel** or **PowerPoint** on a PDF to get a file you can edit. It all happens on your PC, and Office does not need to be installed.
+
+| To | What you get |
+|---|---|
+| Word | Headings, paragraphs joined back together, lists, tables and pictures, in reading order, also for text set in columns |
+| Excel | Every table on its own sheet, with numbers, currency and percentages as real numbers you can add up. Tables without lines are found from how the text lines up |
+| PowerPoint | One slide per page. Text sits in editable boxes where it was, pictures are separate, and lines and shapes stay as the background |
+
+Scanned pages are read with the text recognition built into Windows (OCR), in the languages installed on your PC, and photos in the scan are kept as pictures.
+
+PDFs do not store paragraphs or tables, only where each letter goes, so some files cannot come out exactly the same. convi checks the file first and only warns when it has a reason: scanned pages, text in columns, many pictures, tables without lines, or nothing that looks like a table for Excel.
+
+<p align="center">
+  <img src="docs/screenshots/pdf-warning.png" alt="Word may not come out exactly like the PDF: text is set in columns" width="420">
+</p>
+
 ## Make it yours
 
 Seven colour schemes, plus two that follow your desktop: **Windows accent** takes the accent colour from Windows settings, and **Wallpaper** picks the most characteristic colour of your wallpaper. Both update by themselves when you change them in Windows. The convi logo in the window, on the result card, in the taskbar and in the tray takes the colours of the scheme too. Light, Dark or System mode applies to all of them, and on Windows 11 the window can let your wallpaper softly tint it (Mica), while cards stay nearly solid so text keeps its contrast.
@@ -135,6 +154,7 @@ Settings are stored in `%APPDATA%\convi\settings.json`. A broken or hand-edited 
 |---|---|---|
 | JPG, PNG, WebP, AVIF, HEIC, TIFF, BMP, GIF, ICO, SVG | PNG, JPG, WebP, AVIF, PDF, ICO (16 to 256 px), GIF, TIFF, BMP | libvips; Windows Imaging Component for BMP, ICO and HEIC input |
 | PDF | PNG or JPG per page, TXT | PDFium, PdfPig |
+| PDF | Word (DOCX), Excel (XLSX), PowerPoint (PPTX) | PdfPig, Open XML SDK, Windows OCR for scans |
 | Word, Excel, PowerPoint (DOCX, DOC, ODT, RTF, XLSX, XLS, ODS, PPTX, PPT, ODP) | PDF | Microsoft Office if installed, otherwise LibreOffice |
 | Markdown, HTML, TXT | HTML, PDF | Markdig, the Edge engine built into Windows |
 | MP4, MKV, WebM, MOV, AVI, WMV, FLV, TS | MP4 (H.264), MP4 (HEVC), WebM (AV1 or VP9), MKV, MOV, GIF, and MP3, M4A, WAV, FLAC, Opus, OGG audio | FFmpeg (LGPL build) |
@@ -171,6 +191,7 @@ convi convert --to mp3 talk.mp4
 convi convert --list photo.heic
 convi convert --to tool.merge --name "trip" notes.md receipt.jpg tickets.pdf
 convi convert --to tool.pdf-protect --password "correct horse" contract.pdf
+convi convert --to pdf.docx statement.pdf
 ```
 
 `--to` takes a format (`webp`, `pdf`, `mp4`) or a target id from `--list`. Other options: `--out <folder>`, `--quality <40-100>`, `--no-gpu`, and for the PDF tools `--password`, `--text` (watermark) and `--name` (merged file). On the command line, files are merged in the order given. Exit code 0 means every file converted. The command line uses the same worker processes as the app.

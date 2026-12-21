@@ -6,6 +6,16 @@ All notable changes to convi are listed here. Versions follow [Semantic Versioni
 
 Nothing yet.
 
+## 0.4.0 (2026-12-21)
+
+### Added
+
+* PDF to Word: headings, paragraphs, lists, tables and pictures, in reading order, also across columns.
+* PDF to Excel: one sheet per table, with numbers, currency and percentages stored as numbers. Tables without lines are found from how the text lines up.
+* PDF to PowerPoint: one slide per page, with editable text boxes in place, separate pictures and the drawings as the background.
+* Scanned pages are read with Windows text recognition (OCR), and photos inside a scan are kept.
+* A check before PDF to Office that warns only when there is a reason: scanned pages, columns, many pictures, tables without lines, or no tables for Excel.
+
 ## 0.3.2 (2026-12-21)
 
 ### Fixed

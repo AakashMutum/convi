@@ -299,8 +299,42 @@ public static class DocsRenderer
             Save(prompt, Path.Combine(folder, file));
             prompt.Close();
         }
+        // The warning before PDF to Word, with notes from a real check of a two-column scan.
+        var sample = Path.Combine(folder, "brochure.pdf");
+        WriteBrochure(sample);
+        var warnNotes = Convi.Engines.PdfEngine.Check(sample, "pdf.docx", default);
+        var warning = PromptWindow.Warning(TargetCatalog.Get("pdf.docx"), warnNotes.Count > 0 ? warnNotes : ["brochure.pdf: no notes"]);
+        warning.Left = -20000;
+        warning.Top = 0;
+        warning.Show();
+        await Settle();
+        Save(warning, Path.Combine(folder, "pdf-warning.png"));
+        warning.Close();
+        File.Delete(sample);
         File.WriteAllText(check, $"output: {output}\npages: {pages}\nfailed: {batch.Failed}\n{string.Join("\n", batch.Jobs.Select(j => j.Error))}");
         app.Toast.Hide();
+    }
+
+    /// <summary>A page with two columns of text and a large photo.</summary>
+    private static void WriteBrochure(string path)
+    {
+        PdfSharp.Fonts.GlobalFontSettings.UseWindowsFontsUnderWindows = true;
+        using var doc = new PdfSharp.Pdf.PdfDocument();
+        var page = doc.AddPage();
+        using (var g = PdfSharp.Drawing.XGraphics.FromPdfPage(page))
+        {
+            var font = new PdfSharp.Drawing.XFont("Arial", 10);
+            string[] text =
+            [
+                "The spring programme opens with a walk along", "the river path, followed by a picnic lunch in", "the old orchard. Bring water and good shoes,",
+                "as the ground can be soft after rain. Guides", "meet everyone at the north gate at nine, and", "the walk takes about three hours in total.",
+                "In the afternoon there is a short talk about", "the birds that nest along the banks, with time", "for questions and a look through the scopes.",
+            ];
+            for (var col = 0; col < 2; col++)
+                for (var line = 0; line < text.Length; line++)
+                    g.DrawString(text[line], font, PdfSharp.Drawing.XBrushes.Black, 60 + col * 260, 100 + line * 14);
+        }
+        doc.Save(path);
     }
 
     private static async Task Settle()

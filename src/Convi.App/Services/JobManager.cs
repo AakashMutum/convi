@@ -191,15 +191,20 @@ public sealed class JobManager : IDisposable
     }
 
     /// <summary>Runs a job that is not shown in the activity list (page previews for the merge screen).</summary>
-    public Task<WorkerMessage> RunQuietAsync(string targetId, string input, string outputFolder, CancellationToken ct = default)
+    public Task<WorkerMessage> RunQuietAsync(string targetId, string input, string outputFolder, CancellationToken ct = default) =>
+        RunQuietAsync(targetId, [input], outputFolder, null, ct);
+
+    public Task<WorkerMessage> RunQuietAsync(string targetId, IReadOnlyList<string> inputs, string outputFolder,
+        Dictionary<string, string>? parameters, CancellationToken ct = default)
     {
         var request = new JobRequest
         {
             Id = Guid.NewGuid().ToString("N")[..12],
             TargetId = targetId,
-            Inputs = [input],
+            Inputs = [.. inputs],
             OutputFolder = outputFolder,
             Options = settings().ToJobOptions(FfmpegLocator.Find()),
+            Parameters = parameters,
         };
         var tcs = new TaskCompletionSource<WorkerMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         ct.Register(() => pool.Cancel(request.Id));

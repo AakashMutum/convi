@@ -30,6 +30,8 @@ public enum TargetPrompt
     Password,
     /// <summary>A line of text, such as a watermark.</summary>
     Text,
+    /// <summary>The files are checked first; convi warns only if they may not convert cleanly.</summary>
+    Check,
 }
 
 /// <summary>
@@ -93,6 +95,9 @@ public static class TargetCatalog
         new("pdf.png", "PNG", "Each page as a PNG", TargetMode.Convert, EngineKind.Pdf, Pdf, ".png"),
         new("pdf.jpg", "JPG", "Each page as a JPEG", TargetMode.Convert, EngineKind.Pdf, Pdf, ".jpg"),
         new("pdf.txt", "TXT", "Extract the text", TargetMode.Convert, EngineKind.Pdf, Pdf, ".txt"),
+        new("pdf.docx", "Word", "Editable Word document", TargetMode.Convert, EngineKind.Pdf, Pdf, ".docx", Prompt: TargetPrompt.Check),
+        new("pdf.xlsx", "Excel", "Tables into an Excel workbook", TargetMode.Convert, EngineKind.Pdf, Pdf, ".xlsx", Prompt: TargetPrompt.Check),
+        new("pdf.pptx", "PowerPoint", "One editable slide per page", TargetMode.Convert, EngineKind.Pdf, Pdf, ".pptx", Prompt: TargetPrompt.Check),
 
         // Office and markup
         new("doc.pdf", "PDF", "Office file to PDF", TargetMode.Convert, EngineKind.Document, [FileKind.Document], ".pdf"),
@@ -134,6 +139,7 @@ public static class TargetCatalog
         new("tool.pdf-images", "Images", "Save the pictures inside", TargetMode.Tools, EngineKind.Pdf, Pdf, null),
         new("tool.images-pdf", "1 PDF", "All images into one PDF", TargetMode.Tools, EngineKind.Pdf, Raster, ".pdf", Combines: true, Hidden: true),
         new("tool.pdf-merge", "Merge", "Merge PDFs into one, in the given order", TargetMode.Tools, EngineKind.Pdf, Pdf, ".pdf", Combines: true, Hidden: true),
+        new("internal.pdf-check", "Check", "Reasons a PDF may not convert cleanly", TargetMode.Tools, EngineKind.Pdf, Pdf, null, Combines: true, Hidden: true),
         new("internal.pages", "Pages", "Page previews for the merge screen", TargetMode.Tools, EngineKind.Pdf, Pageable, null, Hidden: true),
         new("tool.video-25mb", "< 25 MB", "Compress to under 25 MB", TargetMode.Tools, EngineKind.Media, Vid, ".mp4"),
         new("tool.video-10mb", "< 10 MB", "Compress to under 10 MB", TargetMode.Tools, EngineKind.Media, Vid, ".mp4"),

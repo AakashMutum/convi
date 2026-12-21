@@ -187,6 +187,9 @@ public partial class App : Application
                 return;
             case TargetPrompt.None:
                 break;
+            case TargetPrompt.Check:
+                _ = CheckThenRun(target, files);
+                return;
             default:
                 var answer = PromptWindow.Ask(target, files, main is { IsVisible: true } ? main : null);
                 if (answer is null) return;
@@ -195,6 +198,31 @@ public partial class App : Application
         }
         var batch = Jobs.Run(target, files);
         if (batch is null) ShowMain(files);
+    }
+
+    /// <summary>
+    /// Checks the files in a worker first and warns only when there is a reason they may
+    /// not convert cleanly (scans, columns, many pictures, tables without lines).
+    /// </summary>
+    private async Task CheckThenRun(Target target, IReadOnlyList<string> files)
+    {
+        var notes = new List<string>();
+        var folder = Path.Combine(Path.GetTempPath(), "convi-check");
+        try
+        {
+            var msg = await Jobs.RunQuietAsync("internal.pdf-check", files, folder, new() { ["target"] = target.Id });
+            if (msg.Ok && msg.Outputs.FirstOrDefault() is { } path && File.Exists(path))
+            {
+                notes = System.Text.Json.JsonSerializer.Deserialize<List<string>>(File.ReadAllText(path)) ?? [];
+                File.Delete(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            // The check is advice only: if it cannot run, convert anyway.
+        }
+        if (notes.Count > 0 && !PromptWindow.Confirm(target, notes, main is { IsVisible: true } ? main : null)) return;
+        if (Jobs.Run(target, files) is null) ShowMain(files);
     }
 
     /// <summary>Opens the merge and organize screen with these files.</summary>

@@ -111,6 +111,51 @@ public sealed class PromptWindow : Window
         DialogResult = true;
     }
 
+    /// <summary>"May not convert perfectly", with the reasons. True to convert anyway.</summary>
+    public static bool Confirm(Target target, IReadOnlyList<string> notes, Window? owner)
+    {
+        var w = Warning(target, notes);
+        if (owner is not null) w.Owner = owner;
+        else { w.WindowStartupLocation = WindowStartupLocation.CenterScreen; w.Topmost = true; }
+        return w.ShowDialog() == true;
+    }
+
+    internal static Window Warning(Target target, IReadOnlyList<string> notes)
+    {
+        var w = new Window
+        {
+            Style = (Style)Application.Current.FindResource("ConviWindow"),
+            Title = "convi",
+            Width = 460,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        var panel = new StackPanel { Margin = new Thickness(24, 18, 24, 20) };
+        panel.Children.Add(new TextBlock { Text = $"{target.Label} may not come out exactly like the PDF", Style = (Style)Application.Current.FindResource("Heading"), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = "convi checked the file first and found:", Style = (Style)Application.Current.FindResource("Secondary"), Margin = new Thickness(0, 4, 0, 8) });
+        foreach (var note in notes)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var dot = new TextBlock { Text = "\u2022", Margin = new Thickness(2, 0, 8, 0) };
+            dot.SetResourceReference(TextBlock.ForegroundProperty, "AccentStrong");
+            DockPanel.SetDock(dot, Dock.Left);
+            row.Children.Add(dot);
+            row.Children.Add(new TextBlock { Text = note, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(row);
+        }
+        var ok = new Button { Content = "Convert anyway", Style = (Style)Application.Current.FindResource("PrimaryButton"), IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
+        ok.Click += (_, _) => w.DialogResult = true;
+        var cancel = new Button { Content = "Cancel", Style = (Style)Application.Current.FindResource("GhostButton"), IsCancel = true };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(ok);
+        panel.Children.Add(buttons);
+        w.Content = panel;
+        return w;
+    }
+
     /// <summary>An unshown dialog for convi --render-docs.</summary>
     internal static Window ForDocs(Target target, int count) => new PromptWindow(target, count);
 

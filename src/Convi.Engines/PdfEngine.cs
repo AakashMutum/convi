@@ -32,6 +32,8 @@ public sealed partial class PdfEngine : IEngine
             "pdf.png" => RenderPages(job, SKEncodedImageFormat.Png, ".png", progress, ct),
             "pdf.jpg" => RenderPages(job, SKEncodedImageFormat.Jpeg, ".jpg", progress, ct),
             "pdf.txt" => [ExtractText(job)],
+            "pdf.docx" or "pdf.xlsx" or "pdf.pptx" => [ToOffice(job, target.Id, progress, ct)],
+            "internal.pdf-check" => CheckJob(job, ct),
             "tool.images-pdf" => [ImagesToOnePdf(job, progress, ct)],
             "tool.pdf-merge" => [Merge(job, progress, ct)],
             "tool.merge" or "tool.pdf-organize" => [await MergePlan(job, progress, ct)],
@@ -50,7 +52,8 @@ public sealed partial class PdfEngine : IEngine
         var engine = target.Id switch
         {
             "pdf.png" or "pdf.jpg" or "internal.pages" => "PDFium",
-            "pdf.txt" => "PdfPig",
+            "pdf.txt" or "internal.pdf-check" => "PdfPig",
+            "pdf.docx" or "pdf.xlsx" or "pdf.pptx" => "PdfPig and OpenXML",
             "tool.pdf-compress" or "tool.pdf-images" => "PDFsharp and libvips",
             _ => "PDFsharp",
         };

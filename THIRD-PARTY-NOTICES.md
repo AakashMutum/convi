@@ -8,7 +8,8 @@ convi is MIT licensed. It ships or uses the components below, each under its own
 | [PDFium](https://pdfium.googlesource.com/pdfium/) via [PDFtoImage](https://github.com/sungaila/PDFtoImage) | PDFtoImage 6.1.0 | BSD-3-Clause and Apache-2.0 (PDFium), MIT (PDFtoImage) | Rendering PDF pages |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) | as required by PDFtoImage | MIT (SkiaSharp), BSD-3-Clause (Skia) | Bitmaps for PDF rendering |
 | [PDFsharp](https://github.com/empira/PDFsharp) | 6.2.4 | MIT | Writing, merging, splitting and rotating PDFs |
-| [PdfPig](https://github.com/UglyToad/PdfPig) | 0.1.16 | Apache-2.0 | PDF text extraction |
+| [PdfPig](https://github.com/UglyToad/PdfPig) | 0.1.16 | Apache-2.0 | PDF text, layout and table extraction |
+| [Open XML SDK](https://github.com/dotnet/Open-XML-SDK) (DocumentFormat.OpenXml) | 3.5.1 | MIT | Writing Word, Excel and PowerPoint files |
 | [Markdig](https://github.com/xoofx/markdig) | 1.6.0 | BSD-2-Clause | Markdown to HTML |
 | [FFmpeg](https://ffmpeg.org) (BtbN `win64-lgpl` build) | bundled in release builds as `engines\ffmpeg.exe` | LGPL-2.1-or-later | Video and audio |
 | [.NET](https://github.com/dotnet/runtime) runtime and WPF | 10.0 | MIT | Runtime, bundled in self-contained builds |

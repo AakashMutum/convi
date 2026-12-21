@@ -47,8 +47,8 @@ Never edit the pictures by hand. They are drawn by the app from its own windows 
 
 ```powershell
 dotnet build src/Convi.App -c Release
-src\Convi.App\bin\Release\net10.0-windows\convi.exe --render-docs docs/screenshots   # banner, screenshots and the wheel animation
-src\Convi.App\bin\Release\net10.0-windows\convi.exe --bench docs/BENCHMARKS.md
+src\Convi.App\bin\Release\net10.0-windows10.0.19041.0\convi.exe --render-docs docs/screenshots   # banner, screenshots and the wheel animation
+src\Convi.App\bin\Release\net10.0-windows10.0.19041.0\convi.exe --bench docs/BENCHMARKS.md
 ```
 
 ## Code style

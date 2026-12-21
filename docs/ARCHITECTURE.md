@@ -40,9 +40,36 @@ flowchart TB
 | Project | Target | Holds |
 |---|---|---|
 | `Convi.Core` | net10.0 | File kinds, the target catalogue, output naming, size text, settings, the worker protocol, the job planner. No Windows APIs, so it is fully unit-tested |
-| `Convi.Engines` | net10.0-windows | `ImageEngine` (libvips with a WIC fallback, own BMP and ICO writers), `PdfEngine` (PDFium, PDFsharp, PdfPig), `DocumentEngine` (Markdig, Edge, Office COM, LibreOffice), `MediaEngine` (FFmpeg), `ActionEngine` (zip) |
-| `Convi.Worker` | net10.0-windows | The loop that reads one job, runs it, and writes progress and the result |
-| `Convi.App` | net10.0-windows | Everything the user sees, plus the command line |
+| `Convi.Engines` | net10.0-windows10.0.19041.0 | `ImageEngine` (libvips with a WIC fallback, own BMP and ICO writers), `PdfEngine` (PDFium, PDFsharp, PdfPig; PDF to Word, Excel and PowerPoint through `PdfLayout` and the Open XML SDK, Windows OCR for scans), `DocumentEngine` (Markdig, Edge, Office COM, LibreOffice), `MediaEngine` (FFmpeg), `ActionEngine` (zip) |
+| `Convi.Worker` | net10.0-windows10.0.19041.0 | The loop that reads one job, runs it, and writes progress and the result |
+| `Convi.App` | net10.0-windows10.0.19041.0 | Everything the user sees, plus the command line |
+
+## PDF to Word, Excel and PowerPoint
+
+A PDF only says where each letter is drawn. `PdfLayout` turns that back into a page model once, and three writers build the Office files from it with the Open XML SDK.
+
+```mermaid
+flowchart LR
+    PDF[PDF page] --> Words[Words with size, weight, colour]
+    PDF --> Paths[Lines and shapes]
+    PDF --> Pics[Pictures]
+    Scan[Scanned page] -->|Windows OCR at 300 dpi| Words
+    Words --> Blocks[Lines and blocks, reading order by cuts]
+    Paths --> Ruled[Ruled tables]
+    Words --> Unruled[Tables without lines]
+    Blocks --> Model[LPage]
+    Ruled --> Model
+    Unruled --> Model
+    Pics --> Model
+    Model --> Word[WordWriter]
+    Model --> Excel[ExcelWriter]
+    Model --> Slides[PowerPointWriter]
+```
+
+* Reading order splits the page at the widest empty band, across or down, and repeats in each part, so columns are read top to bottom.
+* Ruled tables come from line segments that touch; tables without lines from rows of short pieces of text that start at the same places.
+* PowerPoint keeps drawings by stripping text and pictures from a copy of the page's content stream and rendering what is left as the slide background.
+* Before converting, `PdfEngine.Check` runs the same reader and returns the reasons the result may differ, which the app shows before it starts.
 
 ## Opening the wheel during a drag
 
