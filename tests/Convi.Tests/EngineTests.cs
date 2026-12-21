@@ -287,6 +287,42 @@ public class MediaPlanTests
         Assert.True((kbps + 96) * 1000 / 8.0 * 90.5 < 10_000_000);
     }
 
+    private const string Mkv = """
+        Input #0, matroska,webm, from 'clip.mkv':
+          Metadata:
+            title           : clip.mkv
+          Duration: 00:00:10.00, start: 0.000000, bitrate: 3000 kb/s
+          Stream #0:0: Video: h264 (High), yuv420p(progressive), 1280x720 [SAR 1:1 DAR 16:9], 23.98 fps, 23.98 tbr, 1k tbn (default)
+          Stream #0:1: Audio: aac (LC), 48000 Hz, stereo, fltp (default)
+          Stream #0:2: Video: mjpeg (Baseline), yuvj420p(pc), 600x600, 90k tbr, 90k tbn (attached pic)
+        """;
+
+    [Fact]
+    public void Video_keeps_the_source_frame_rate_steady_and_drops_the_old_title()
+    {
+        var plan = MediaEngine.BuildPlan(Job, TargetCatalog.Get("vid.mp4"), Job.Inputs[0], MediaEngine.ParseInfo(Mkv), Encoders.Fixed("h264_amf"));
+        var args = string.Join(' ', plan.Args);
+        Assert.Contains("-fps_mode cfr -r 24000/1001", args);
+        Assert.Contains("-metadata title=", args);
+        Assert.Contains("-map 0:V:0", args); // not the cover picture
+    }
+
+    [Theory]
+    [InlineData(29.97, "30000/1001")]
+    [InlineData(59.94, "60000/1001")]
+    [InlineData(25, "25")]
+    [InlineData(1000, null)]
+    [InlineData(2, null)]
+    public void Frame_rates_are_exact(double fps, string? expected) => Assert.Equal(expected, MediaEngine.ExactRate(fps));
+
+    [Fact]
+    public void Unknown_frame_rate_is_left_alone()
+    {
+        var info = MediaEngine.ParseInfo(Mkv.Replace("23.98 fps, 23.98 tbr", "1k tbr"));
+        Assert.Null(info.Rate);
+        Assert.Empty(MediaEngine.Cfr(info));
+    }
+
     [Fact]
     public void Mkv_tries_stream_copy_first()
     {

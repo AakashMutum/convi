@@ -60,6 +60,50 @@ public class MediaEngineTests : IDisposable
         if (target == "tool.video-mute") Assert.False(info.HasAudio);
     }
 
+    private string Ffmpeg_(string args)
+    {
+        var psi = new ProcessStartInfo(Ffmpeg!, "-hide_banner -loglevel error " + args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        using var p = Process.Start(psi)!;
+        var text = p.StandardOutput.ReadToEnd();
+        p.WaitForExit(60_000);
+        return text;
+    }
+
+    private string RunProbe(string file, string entries)
+    {
+        var ffprobe = Path.Combine(Path.GetDirectoryName(Ffmpeg!)!, "ffprobe.exe");
+        if (!File.Exists(ffprobe)) return "";
+        var psi = new ProcessStartInfo(ffprobe, $"-v error -select_streams v:0 -count_frames -show_entries {entries} -of csv=p=0 \"{file}\"")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+        using var p = Process.Start(psi)!;
+        var text = p.StandardOutput.ReadToEnd().Trim();
+        p.WaitForExit(60_000);
+        return text;
+    }
+
+    [Fact]
+    public void Mkv_with_variable_frame_rate_and_title_gives_a_steady_mp4_without_the_old_name()
+    {
+        if (Ffmpeg is null) return;
+        // A 60 fps screen-recording-like MKV that drops every 7th frame, titled with its own file name.
+        var mkv = Path.Combine(dir, "screen recording.mkv");
+        Ffmpeg_("-f lavfi -i testsrc2=s=640x360:r=60:d=4 -f lavfi -i sine=f=440:d=4 " +
+                "-vf \"select='not(eq(mod(n\\,7)\\,3))'\" -fps_mode vfr -c:v mpeg4 -q:v 4 -c:a aac -shortest " +
+                $"-metadata title=\"screen recording.mkv\" \"{mkv}\"");
+        Assert.True(File.Exists(mkv), "could not make the test MKV");
+
+        var output = Assert.Single(Run("vid.mp4", mkv).Outputs);
+        var meta = Ffmpeg_($"-i \"{output}\" -f ffmetadata -");
+        Assert.DoesNotContain("screen recording", meta);
+
+        var rates = RunProbe(output, "stream=r_frame_rate,avg_frame_rate,nb_read_frames");
+        if (rates.Length == 0) return; // no ffprobe next to this ffmpeg
+        var parts = rates.Split(',');
+        Assert.Equal("60/1", parts[0]);
+        Assert.Equal("60/1", parts[1]);
+        Assert.InRange(int.Parse(parts[2]), 235, 245); // 4 s at a steady 60 fps
+    }
+
     [Fact]
     public void Lists_working_encoders()
     {

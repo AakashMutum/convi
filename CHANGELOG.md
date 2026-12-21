@@ -6,6 +6,14 @@ All notable changes to convi are listed here. Versions follow [Semantic Versioni
 
 Nothing yet.
 
+## 0.3.1 (2026-12-21)
+
+### Fixed
+
+* MKV to MP4 (and every other video result) keeps the source's frame rate as a steady rate. Variable-frame-rate MKVs from screen recorders and phones used to stay variable, which many players stutter on.
+* Players showed the old MKV file name as the video's title, because the source's title tag was copied over. Video results now leave it out.
+* Cover pictures inside a video file are never taken as the video.
+
 ## 0.3.0 (2026-12-19)
 
 ### Added

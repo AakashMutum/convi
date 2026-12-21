@@ -49,28 +49,28 @@ public sealed partial class MediaEngine : IEngine
             case "vid.mp4":
             {
                 var (v, name) = enc.H264(info);
-                return new(Dest(".mp4"), [.. Map(info), .. v, .. Aac(), "-movflags", "+faststart"], name);
+                return new(Dest(".mp4"), [.. Map(info), .. Cfr(info), .. v, .. Aac(), .. NoTitle, "-movflags", "+faststart"], name);
             }
             case "vid.hevc":
             {
                 var (v, name) = enc.Hevc(info) ?? throw new ConviException("No HEVC encoder found. HEVC needs a recent GPU or the HEVC Video Extensions.");
-                return new(Dest(".mp4"), [.. Map(info), .. v, "-tag:v", "hvc1", .. Aac(), "-movflags", "+faststart"], name);
+                return new(Dest(".mp4"), [.. Map(info), .. Cfr(info), .. v, "-tag:v", "hvc1", .. Aac(), .. NoTitle, "-movflags", "+faststart"], name);
             }
             case "vid.webm":
             {
                 var (v, name) = enc.WebM(info);
-                return new(Dest(".webm"), [.. Map(info), .. v, "-c:a", "libopus", "-b:a", "128k"], name);
+                return new(Dest(".webm"), [.. Map(info), .. Cfr(info), .. v, "-c:a", "libopus", "-b:a", "128k", .. NoTitle], name);
             }
             case "vid.mkv":
             {
                 var (v, name) = enc.H264(info);
-                return new(Dest(".mkv"), ["-map", "0", "-c", "copy"], "stream copy", ([.. Map(info), .. v, .. Aac()], name));
+                return new(Dest(".mkv"), ["-map", "0", "-c", "copy", .. NoTitle], "stream copy", ([.. Map(info), .. Cfr(info), .. v, .. Aac(), .. NoTitle], name));
             }
             case "vid.mov":
             {
                 var (v, name) = enc.H264(info);
-                return new(Dest(".mov"), [.. Map(info), "-c", "copy", "-movflags", "+faststart"], "stream copy",
-                    ([.. Map(info), .. v, .. Aac(), "-movflags", "+faststart"], name));
+                return new(Dest(".mov"), [.. Map(info), "-c", "copy", .. NoTitle, "-movflags", "+faststart"], "stream copy",
+                    ([.. Map(info), .. Cfr(info), .. v, .. Aac(), .. NoTitle, "-movflags", "+faststart"], name));
             }
             case "vid.gif":
                 return new(Dest(".gif"),
@@ -95,10 +95,10 @@ public sealed partial class MediaEngine : IEngine
             case "tool.video-720p":
             {
                 var (v, name) = enc.H264(info);
-                return new(Dest(".mp4"), [.. Map(info), "-vf", "scale=-2:'min(720,ih)'", .. v, .. Aac(), "-movflags", "+faststart"], name);
+                return new(Dest(".mp4"), [.. Map(info), "-vf", "scale=-2:'min(720,ih)'", .. Cfr(info), .. v, .. Aac(), .. NoTitle, "-movflags", "+faststart"], name);
             }
             case "tool.video-mute":
-                return new(Dest(inExt), ["-map", "0", "-map", "-0:a", "-c", "copy"], "stream copy");
+                return new(Dest(inExt), ["-map", "0", "-map", "-0:a", "-c", "copy", .. NoTitle], "stream copy");
             case "tool.audio-normalize":
             {
                 var ext = inExt is ".mp3" or ".m4a" or ".wav" or ".flac" or ".opus" or ".ogg" ? inExt : ".m4a";
@@ -119,12 +119,26 @@ public sealed partial class MediaEngine : IEngine
             var (v, name) = enc.H264Bitrate(videoKbps);
             string[] audio = info.HasAudio ? ["-c:a", "aac", "-b:a", $"{audioKbps}k"] : ["-an"];
             return new(Dest(".mp4"),
-                [.. Map(info), "-vf", $"scale=-2:'min({height},ih)'", .. v, .. audio, "-movflags", "+faststart"], name);
+                [.. Map(info), "-vf", $"scale=-2:'min({height},ih)'", .. Cfr(info), .. v, .. audio, .. NoTitle, "-movflags", "+faststart"], name);
         }
     }
 
+    // 0:V skips cover art and thumbnails, which FFmpeg also lists as video streams.
     private static string[] Map(MediaInfo info) =>
-        info.HasAudio ? ["-map", "0:v:0", "-map", "0:a:0?"] : ["-map", "0:v:0"];
+        info.HasAudio ? ["-map", "0:V:0", "-map", "0:a:0?"] : ["-map", "0:V:0"];
+
+    /// <summary>
+    /// A steady frame rate equal to the source's. MKV files from screen recorders and phones
+    /// often have a variable frame rate, which many players (Windows Media Player included)
+    /// stutter on once it is in an MP4. It also tells hardware encoders the real rate.
+    /// </summary>
+    internal static string[] Cfr(MediaInfo info) => info.Rate is { } r ? ["-fps_mode", "cfr", "-r", r] : [];
+
+    /// <summary>
+    /// The source's title tag is often its old file name (MKV muxers write it), and players
+    /// show it instead of the new name, so video results leave it out.
+    /// </summary>
+    private static readonly string[] NoTitle = ["-metadata", "title=", "-metadata:s:v", "title="];
 
     private static string[] Aac() => ["-c:a", "aac", "-b:a", "160k"];
 
@@ -159,7 +173,11 @@ public sealed partial class MediaEngine : IEngine
 
     // ---------- probing ----------
 
-    internal sealed record MediaInfo(TimeSpan Duration, int Width, int Height, double Fps, bool HasAudio, bool HasVideo);
+    internal sealed record MediaInfo(TimeSpan Duration, int Width, int Height, double Fps, bool HasAudio, bool HasVideo)
+    {
+        /// <summary>The source frame rate for -r, exact for the NTSC rates; null when unknown or implausible.</summary>
+        public string? Rate { get; init; }
+    }
 
     [GeneratedRegex(@"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")]
     private static partial Regex DurationRx();
@@ -169,6 +187,9 @@ public sealed partial class MediaEngine : IEngine
 
     [GeneratedRegex(@"(\d+(?:\.\d+)?) fps")]
     private static partial Regex FpsRx();
+
+    [GeneratedRegex(@"(\d+(?:\.\d+)?)(k?) tbr")]
+    private static partial Regex TbrRx();
 
     internal static async Task<MediaInfo> Probe(string ffmpeg, string input, CancellationToken ct)
     {
@@ -185,14 +206,31 @@ public sealed partial class MediaEngine : IEngine
                        + TimeSpan.FromSeconds(double.Parse(d.Groups[3].Value, CultureInfo.InvariantCulture));
         int w = 0, h = 0;
         double fps = 30;
+        string? rate = null;
         var video = text.Split('\n').FirstOrDefault(l => l.Contains("Video:", StringComparison.Ordinal) && !l.Contains("attached pic", StringComparison.Ordinal));
         if (video is not null)
         {
             if (VideoRx().Match(video) is { Success: true } v) { w = int.Parse(v.Groups[1].Value); h = int.Parse(v.Groups[2].Value); }
-            if (FpsRx().Match(video) is { Success: true } f) fps = double.Parse(f.Groups[1].Value, CultureInfo.InvariantCulture);
+            double? found = null;
+            if (FpsRx().Match(video) is { Success: true } f) found = double.Parse(f.Groups[1].Value, CultureInfo.InvariantCulture);
+            else if (TbrRx().Match(video) is { Success: true } t && t.Groups[2].Value.Length == 0) found = double.Parse(t.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (found is { } x)
+            {
+                fps = x;
+                rate = ExactRate(x);
+            }
         }
         var hasAudio = text.Contains("Audio:", StringComparison.Ordinal);
-        return new MediaInfo(duration, w, h, fps, hasAudio, video is not null);
+        return new MediaInfo(duration, w, h, fps, hasAudio, video is not null) { Rate = rate };
+    }
+
+    /// <summary>29.97 becomes 30000/1001 so frames are not dropped or repeated over a long video.</summary>
+    internal static string? ExactRate(double fps)
+    {
+        if (fps < 5 || fps > 240) return null;
+        foreach (var n in new[] { 24, 30, 48, 60, 120, 240 })
+            if (Math.Abs(fps - n * 1000.0 / 1001) < 0.011) return $"{n * 1000}/1001";
+        return Math.Round(fps, 3).ToString(CultureInfo.InvariantCulture);
     }
 }
 

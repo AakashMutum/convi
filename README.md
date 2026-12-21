@@ -27,7 +27,7 @@
   <img src="docs/screenshots/wheel.gif" alt="The wheel opens, the pointer moves over PNG and WebP, Shift switches to Tools and then Actions" width="360">
 </p>
 
-Version 0.3.0, last updated 2026-12-19. Windows 10 and 11, 64-bit.
+Version 0.3.1, last updated 2026-12-21. Windows 10 and 11, 64-bit.
 
 ### [Download convi for Windows](https://github.com/AakashMutum/convi/releases/latest/download/convi-setup.exe)
 
@@ -47,7 +47,7 @@ Everything is included (the .NET runtime and FFmpeg), so there is nothing else t
 | Right-click entry | built, loaded the way Explorer loads it, checked for title, icon, on and off, files only and the exact command it runs, then registered and removed, in [CI](https://github.com/AakashMutum/convi/actions/workflows/ci.yml) | [`Test-ConviMenu.ps1`](native/ConviMenu/Test-ConviMenu.ps1) |
 | Merge screen, end to end | a Markdown file, a photo and a 3-page PDF dropped together, merged from the screen into **one 5-page PDF** | `convi --render-docs`, [`DocsRenderer.cs`](src/Convi.App/Services/DocsRenderer.cs) |
 | PDF tools | merge in any order with rotation, compress (photo PDFs to **under 60%** of their size, never bigger), AES-256 password, unlock, watermark, page numbers, save pictures: each checked on real files | [`PdfToolTests.cs`](tests/Convi.Tests/PdfToolTests.cs) |
-| Automated tests | **96 of 96** pass, with real conversions on generated files, including 11 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
+| Automated tests | **104 of 104** pass, with real conversions on generated files, including 12 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
 
 Conversion and wheel timings: the v0.2.0 release build on an Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
 
