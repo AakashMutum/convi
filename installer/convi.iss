@@ -52,8 +52,18 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 [Run]
 ; Registers the right-click entry (installer\explorer-menu). On Windows 10, or if the
 ; permission prompt is declined, convi adds the classic entry instead.
-Filename: "{app}\convi.exe"; Parameters: "--explorer-menu on"; Flags: runhidden waituntilterminated; Tasks: contextmenu; StatusMsg: "Adding Convert with convi to the right-click menu..."
+Filename: "{app}\convi.exe"; Parameters: "--explorer-menu on"; Flags: runhidden waituntilterminated; Tasks: contextmenu; Check: not IsUpdate; StatusMsg: "Adding Convert with convi to the right-click menu..."
 Filename: "{app}\convi.exe"; Description: "Open convi"; Flags: nowait postinstall skipifsilent
+; An update started from inside convi (/update=1) runs silently: open convi again when it is done.
+Filename: "{app}\convi.exe"; Parameters: "--updated"; Flags: nowait; Check: IsUpdate
+
+[Code]
+// convi's own update runs the installer with /update=1. The right-click entry is already
+// registered then, so it is not registered again (that would ask for permission each time).
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:update|0}') = '1';
+end;
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/c taskkill /im convi.exe /f & taskkill /im convi-worker.exe /f"; Flags: runhidden; RunOnceId: "StopConvi"

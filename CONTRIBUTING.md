@@ -22,11 +22,14 @@ $env:CONVI_FFMPEG = "C:\tools\ffmpeg\bin\ffmpeg.exe"
 dotnet test convi.sln
 ```
 
+To try the update card against your own release answer, set `CONVI_UPDATE_FEED` to a URL that returns JSON shaped like GitHub's latest release before starting convi.
+
 What the suite contains:
 
 * `tests/Convi.Tests/EngineTests.cs`: real image, PDF, Markdown and zip conversions on generated files, through the worker process, including never-overwrite and atomic-write checks.
 * `tests/Convi.Tests/MediaEngineTests.cs`: real video and audio conversions through FFmpeg, checked with ffprobe.
 * `tests/Convi.Tests/ThemeTests.cs`: every colour scheme meets WCAG AA contrast in light and dark, so does any accent Windows or a wallpaper can produce (216 generated colours), settings are clamped to their ranges, and no file in the repository contains an em dash.
+* `tests/Convi.Tests/UpdateTests.cs`: reading GitHub's release answer, when to offer an update, and downloading the installer from a local stand-in for GitHub with the checksum check, including a tampered file.
 * `tests/Convi.Tests/PdfToolTests.cs`: merging a mix of PDFs, images and Markdown in a chosen order with rotation, page previews, compress, protect and unlock, watermark, page numbers and saving pictures, on generated PDFs; which PDF tools are offered for which files.
 * `tests/Convi.Tests/CoreTests.cs`: formats, targets, output naming, settings and the worker protocol.
 

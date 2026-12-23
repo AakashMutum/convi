@@ -6,6 +6,13 @@ All notable changes to convi are listed here. Versions follow [Semantic Versioni
 
 Nothing yet.
 
+## 0.5.0 (2026-12-23)
+
+### Added
+
+* Updates inside convi. A card shows when a new version is out, with what changed, and Install, Remind me later or Dismiss. Install downloads the installer, checks it against the release's checksums, updates convi silently and opens it again.
+* Copies installed before 0.5.0 need this one update installed by hand. Later versions arrive in the app.
+
 ## 0.4.0 (2026-12-21)
 
 ### Added

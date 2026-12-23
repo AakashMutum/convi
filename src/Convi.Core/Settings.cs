@@ -44,6 +44,11 @@ public sealed class Settings
     public int MaxParallel { get; set; }
     public bool MinimizeToTray { get; set; } = true;
 
+    /// <summary>A version the user dismissed in the update card; it is not offered again.</summary>
+    public string? DismissedUpdate { get; set; }
+    /// <summary>After "Remind me later", the earliest time to offer an update again.</summary>
+    public DateTimeOffset? RemindUpdateAfter { get; set; }
+
     public static string Folder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "convi");
 

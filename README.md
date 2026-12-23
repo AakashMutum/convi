@@ -27,7 +27,7 @@
   <img src="docs/screenshots/wheel.gif" alt="The wheel opens, the pointer moves over PNG and WebP, Shift switches to Tools and then Actions" width="360">
 </p>
 
-Version 0.4.0, last updated 2026-12-21. Windows 10 and 11, 64-bit.
+Version 0.5.0, last updated 2026-12-23. Windows 10 and 11, 64-bit.
 
 ### [Download convi for Windows](https://github.com/AakashMutum/convi/releases/latest/download/convi-setup.exe)
 
@@ -36,7 +36,7 @@ Version 0.4.0, last updated 2026-12-21. Windows 10 and 11, 64-bit.
 3. Leave **Add "Convert with convi" to the right-click menu** ticked and say Yes when Windows asks once for permission. The entry then sits at the top of the right-click menu, next to Open and Copy.
 4. convi opens. From then on it waits in the tray: drag a file in Explorer and tap Shift.
 
-Everything is included (the .NET runtime and FFmpeg), so there is nothing else to install. Prefer no installer? Get the [portable ZIP](https://github.com/AakashMutum/convi/releases/latest/download/convi-portable.zip), unzip it anywhere and run `convi.exe`. Uninstall from Settings > Apps like any other app. Checksums are in `SHA256SUMS.txt` on the [releases page](https://github.com/AakashMutum/convi/releases/latest).
+Everything is included (the .NET runtime and FFmpeg), so there is nothing else to install. After that, convi updates itself (see [Updates](#updates)). Prefer no installer? Get the [portable ZIP](https://github.com/AakashMutum/convi/releases/latest/download/convi-portable.zip), unzip it anywhere and run `convi.exe`. Uninstall from Settings > Apps like any other app. Checksums are in `SHA256SUMS.txt` on the [releases page](https://github.com/AakashMutum/convi/releases/latest).
 
 | Strongest evidence | Result | Source |
 |---|---|---|
@@ -48,7 +48,8 @@ Everything is included (the .NET runtime and FFmpeg), so there is nothing else t
 | Merge screen, end to end | a Markdown file, a photo and a 3-page PDF dropped together, merged from the screen into **one 5-page PDF** | `convi --render-docs`, [`DocsRenderer.cs`](src/Convi.App/Services/DocsRenderer.cs) |
 | PDF tools | merge in any order with rotation, compress (photo PDFs to **under 60%** of their size, never bigger), AES-256 password, unlock, watermark, page numbers, save pictures: each checked on real files | [`PdfToolTests.cs`](tests/Convi.Tests/PdfToolTests.cs) |
 | PDF to Word, Excel and PowerPoint | headings, paragraphs, a ruled table cell for cell, real numbers in Excel and one editable slide per page, read back with the Open XML SDK; samples opened in Word, Excel and PowerPoint | [`PdfOfficeTests.cs`](tests/Convi.Tests/PdfOfficeTests.cs) |
-| Automated tests | **112 of 112** pass, with real conversions on generated files, including 13 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
+| Updates inside convi | a test copy installed at 0.4.9 and updated to 0.5.0 by the silent installer the way convi runs it, with a convi process still running: files replaced, the process closed, the step that opens convi again run, the right-click entry left alone. The download is checked against the release's SHA256SUMS.txt, and a file that does not match is deleted | [`UpdateTests.cs`](tests/Convi.Tests/UpdateTests.cs), [`convi.iss`](installer/convi.iss) |
+| Automated tests | **119 of 119** pass, with real conversions on generated files, including 13 video and audio conversions through FFmpeg in CI | [`tests/`](tests/), [CI workflow](.github/workflows/ci.yml) |
 
 Conversion and wheel timings: the v0.2.0 release build on an Intel Core 5 120U laptop (12 logical cores, 15 GB RAM). The test photos are generated, so sizes differ from camera photos.
 
@@ -174,12 +175,26 @@ Only targets that fit every selected file appear, and converting a file to the f
 * **Parallel worker pool.** Up to six files at once by default (half the logical cores), each in its own worker, with libvips threads split between them.
 * **Nothing waits at start.** The wheel window and one worker are created when convi starts, so the first drag opens a ready wheel.
 
+## Updates
+
+convi looks for a new version on GitHub a little after it starts and then every six hours. When there is one, a card above the taskbar shows the version and what changed, with three choices:
+
+* **Install** downloads the installer, checks it against the release's `SHA256SUMS.txt`, updates convi without any setup windows and opens it again. Your settings and the right-click entry stay as they are.
+* **Remind me later** asks again the next day.
+* **Dismiss** skips that version. The next one is offered as usual.
+
+<p align="center">
+  <img src="docs/screenshots/update.png" alt="convi 0.5.0 is available: what changed, then Install, Remind me later and Dismiss" width="400">
+</p>
+
+The portable ZIP has no installer, so its card opens the release page instead.
+
 ## Safe by design
 
 * **The source file is never changed.** Results go next to it (or to a folder you choose) with a new name: `photo.webp`, then `photo (2).webp`. Nothing is ever overwritten.
 * **Atomic writes.** Engines write to a hidden temp file in the same folder; it is renamed into place only when complete, so a crash never leaves a half-written result.
 * **A bad file cannot take convi down.** Conversions run in `convi-worker.exe` processes inside a Windows Job Object with a memory cap. If a damaged file crashes a worker, that one job fails with a clear message, the worker restarts, and the wheel and window keep working. Quitting convi kills every worker and FFmpeg process with it.
-* **Offline.** No uploads, no account, no telemetry. The only network use is the optional FFmpeg download in builds that do not include it.
+* **Offline.** No uploads, no account, no telemetry. The only network use is the update check (one request to GitHub's release API, no data about you or your files) and the optional FFmpeg download in builds that do not include it.
 * **Per-user install.** The app and its start-up entry live under your user account. The top-level right-click entry is the one thing Windows asks permission for, once (see [SECURITY.md](SECURITY.md)). Uninstall removes everything.
 
 ## Command line

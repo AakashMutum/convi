@@ -311,6 +311,15 @@ public static class DocsRenderer
         Save(warning, Path.Combine(folder, "pdf-warning.png"));
         warning.Close();
         File.Delete(sample);
+        // The update card, with the notes of a release as GitHub returns them.
+        var release = new ReleaseInfo(new Version(0, 5, 0), "v0.5.0",
+            "### Added\n\n* Updates inside convi: a card like this one shows what is new, and Install updates convi and opens it again.\n* Remind me later asks again the next day, and Dismiss skips that version.",
+            "https://example.invalid/convi-setup.exe", "https://example.invalid/SHA256SUMS.txt", "https://github.com/AakashMutum/convi/releases");
+        var card = new UpdateWindow(release, new Version(0, 4, 0), installed: true) { Left = -20000, Top = 0 };
+        card.Show();
+        await Settle();
+        Save(card, Path.Combine(folder, "update.png"));
+        card.Close();
         File.WriteAllText(check, $"output: {output}\npages: {pages}\nfailed: {batch.Failed}\n{string.Join("\n", batch.Jobs.Select(j => j.Error))}");
         app.Toast.Hide();
     }

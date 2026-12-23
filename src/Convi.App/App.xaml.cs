@@ -14,6 +14,7 @@ public partial class App : Application
     private DragWatcher? dragWatcher;
     private Hotkey? hotkey;
     private WinForms.NotifyIcon? tray;
+    private Updater? updater;
     private WheelWindow? wheel;
     private ToastWindow? toast;
     private MainWindow? main;
@@ -122,6 +123,8 @@ public partial class App : Application
         instance.Listen();
 
         Handle(request);
+        updater = new Updater(this);
+        updater.Start();
     }
 
     // ---------- requests ----------
@@ -133,6 +136,7 @@ public partial class App : Application
         {
             "--wheel" => "wheel",
             "--tray" => "tray",
+            "--updated" => "updated",
             _ => "open",
         };
         // The right-click menu hands over very long selections as a list file, one path per line.
@@ -157,6 +161,9 @@ public partial class App : Application
         switch (req.Command)
         {
             case "tray":
+                break;
+            case "updated":
+                Updater.ShowUpdated();
                 break;
             case "wheel":
                 // The right-click menu starts one process per selected file;

@@ -71,6 +71,27 @@ flowchart LR
 * PowerPoint keeps drawings by stripping text and pictures from a copy of the page's content stream and rendering what is left as the slide background.
 * Before converting, `PdfEngine.Check` runs the same reader and returns the reasons the result may differ, which the app shows before it starts.
 
+## Updates
+
+```mermaid
+sequenceDiagram
+    participant U as Updater (in convi)
+    participant G as GitHub releases
+    participant S as convi-setup.exe
+    U->>G: latest release (20 s after start, then every 6 h)
+    G-->>U: version, notes, asset links
+    U->>U: newer, not dismissed, not put off? show the card
+    U->>G: SHA256SUMS.txt, then convi-setup.exe
+    U->>U: hash matches? otherwise delete and stop
+    U->>S: /VERYSILENT /update=1
+    U->>U: quit
+    S->>S: close anything still using convi files, replace them
+    S->>S: skip the right-click registration (update only)
+    S-->>U: start convi --updated, which shows "updated to x.y.z"
+```
+
+The decision and the download live in `Convi.Core.Updates`, which has no Windows code and is tested against a local HTTP server. Only installed copies (with `unins000.exe` next to `convi.exe`) update themselves; the portable ZIP opens the release page.
+
 ## Opening the wheel during a drag
 
 Windows shows a small layered window of class `SysDragImage` while Explorer drags files. convi listens for it instead of hooking the mouse, so it costs nothing when no drag is happening.

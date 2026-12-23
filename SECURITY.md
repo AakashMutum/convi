@@ -4,7 +4,8 @@ To report a security issue, open a GitHub issue that describes the problem witho
 
 ## What convi does with your files and your PC
 
-* **Files stay on your PC.** convi has no account, no telemetry and no upload. The only network request is the optional FFmpeg download in source builds, from the [BtbN FFmpeg builds](https://github.com/BtbN/FFmpeg-Builds) release on GitHub.
+* **Files stay on your PC.** convi has no account, no telemetry and no upload. The only network requests are the update check, which asks GitHub for the latest convi release and sends nothing about you or your files, and the optional FFmpeg download in source builds, from the [BtbN FFmpeg builds](https://github.com/BtbN/FFmpeg-Builds) release on GitHub.
+* **Updates are checked before they run.** convi downloads `convi-setup.exe` only from the release on GitHub and compares it with the release's `SHA256SUMS.txt`. A file that does not match is deleted and nothing is installed.
 * **Originals are never changed.** Results are written to a temp file in the target folder and renamed into place when complete. An existing file is never overwritten; a new name such as `photo (2).webp` is used instead.
 * **Untrusted files are opened in a separate process.** Every conversion runs in `convi-worker.exe` inside a Windows Job Object with a memory limit. A file that crashes a decoder ends that one job, not the app.
 * **Per-user install.** The installer and the app write only under your user account (`%LOCALAPPDATA%\Programs\convi`, `%APPDATA%\convi`, `HKCU`).
